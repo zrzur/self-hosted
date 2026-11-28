@@ -154,8 +154,8 @@
     },
     {
       "path": "production/README.md",
-      "sha256": "83a2dea74622e85e9f556f826f5f08eedae1858354927d8d373d499a62fc2398",
-      "bytes": 8002,
+      "sha256": "15bd2e59b94d0772258204e34c3eeabedbf9343377bd13a91d011e559e1f0de2",
+      "bytes": 8446,
       "category": "public-documentation"
     },
     {
@@ -166,8 +166,8 @@
     },
     {
       "path": "production/compose.yml",
-      "sha256": "12a423da60e326d91dd4401a17ec44c2479e1a23e1a2e0a11866049f6d4566fd",
-      "bytes": 8422,
+      "sha256": "976abffaad27fc88388597d4010f693ba6e34ea3996592e7832eec92c833657d",
+      "bytes": 8478,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -208,14 +208,14 @@
     },
     {
       "path": "production/prepare-config.py",
-      "sha256": "5c8fbf3c2703a05b4d607a9a85d719896e30c614194cf7380bea6dca43b7194d",
-      "bytes": 9409,
+      "sha256": "75580f6cca071dff088acf5bb1a542005bace470f2621bcf442a5de9b1f6e5df",
+      "bytes": 9417,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "production/voice/prepare-voice.py",
-      "sha256": "0b330c2fb0eb4c3da24e8bd3df647dec7163f638abb7de31cfb782c0d6fee87c",
-      "bytes": 3052,
+      "sha256": "6a30cbeb872ab7eac7dd64807d24faa6a3562cffc36ef914e4d722d19ef682e4",
+      "bytes": 3679,
       "category": "product-source-or-build-manifest"
     },
     {

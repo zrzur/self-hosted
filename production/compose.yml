@@ -126,7 +126,7 @@ services:
       VITE_API_URL: https://api.zrzur.com
       # CSP: read the API root inside the network (no Cloudflare hairpin); voice hosts until the first read
       CSP_API_URL: http://api:14702
-      CSP_VOICE: wss://voice.zrzur.com
+      CSP_VOICE: "wss://fra.voice.zrzur.com wss://voice.zrzur.com"
       VITE_DEV_WS_URL: wss://events.zrzur.com
       VITE_DEV_MEDIA_URL: https://cdn.zrzur.com
       VITE_DEV_PROXY_URL: https://api.zrzur.com/january
@@ -201,7 +201,7 @@ services:
       VITE_API_URL: https://api.zrzur.com
       # CSP: read the API root inside the network (no Cloudflare hairpin); voice hosts until the first read
       CSP_API_URL: http://api:14702
-      CSP_VOICE: wss://voice.zrzur.com
+      CSP_VOICE: "wss://fra.voice.zrzur.com wss://voice.zrzur.com"
       VITE_DEV_WS_URL: wss://events.zrzur.com
       VITE_DEV_MEDIA_URL: https://cdn.zrzur.com
       VITE_DEV_PROXY_URL: https://api.zrzur.com/january
