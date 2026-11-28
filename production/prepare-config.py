@@ -148,7 +148,7 @@ january = "http://january:14705"
 january_public = "https://api.zrzur.com/january"
 assets = "https://app.zrzur.com/assets"
 [hosts.livekit]
-fra = "wss://voice.zrzur.com"
+fra = "wss://fra.voice.zrzur.com"
 [rabbit]
 host = "rabbit"
 port = 5672
@@ -164,7 +164,7 @@ trust_cloudflare = true
 easypwned = ""
 staff_origins = ["http://localhost:8090"]
 {captcha_block}{steam_block}{services_block}[api.livekit.nodes.fra]
-url = "https://voice.zrzur.com"
+url = "https://fra.voice.zrzur.com"
 lat = 50.11
 lon = 8.68
 key = {q(voice['key'])}
