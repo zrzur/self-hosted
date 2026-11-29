@@ -208,8 +208,8 @@
     },
     {
       "path": "production/prepare-config.py",
-      "sha256": "241bd625a306d353bf014d0effc061a23c0ad831b18c83751d7150b5d66c30cb",
-      "bytes": 10734,
+      "sha256": "3a8cf4ba60e8aa94b57585fb2e0c5bc61eb68d7317f0523344e18bcf0ecdf2f4",
+      "bytes": 10742,
       "category": "product-source-or-build-manifest"
     },
     {
