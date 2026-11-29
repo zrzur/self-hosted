@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Prepare LiveKit + Caddy for voice.zrzur.com in /opt/zrzur/voice. Secrets are generated
+"""Prepare LiveKit + Caddy for one voice server in /opt/zrzur/voice. Secrets are generated
 on the voice server and never printed. Starts nothing; run `docker compose up -d` there after review.
+
+Each voice server is named by the airport code of its city (owner, 2026-11-28): Frankfurt is
+`fra` and answers on fra.voice.zrzur.com; a server in Istanbul would be `ist` on
+ist.voice.zrzur.com. Its DNS record must be "DNS only" in Cloudflare: calls use UDP ports the
+Cloudflare proxy does not carry.
 
 Copy credentials.json to /etc/zrzur/voice.json on the main server over SSH (never through chat)."""
 import json
@@ -14,8 +19,13 @@ ROOT = Path('/opt/zrzur/voice')
 NODE_IP = os.environ.get('ZRZUR_VOICE_IP', '').strip()
 if not NODE_IP:
     raise SystemExit('Set ZRZUR_VOICE_IP to the public IPv4 address of this voice server.')
-# Signed LiveKit webhooks go to voice-ingress through the main server's API host (node name "fra").
-WEBHOOK_URL = 'https://api.zrzur.com/ingress/fra'
+# The node name: the city's airport code, lower case, e.g. ZRZUR_VOICE_REGION=ist (default fra)
+REGION = os.environ.get('ZRZUR_VOICE_REGION', 'fra').strip().lower()
+if not REGION.isalpha() or len(REGION) != 3:
+    raise SystemExit('ZRZUR_VOICE_REGION is a three-letter airport code, e.g. fra or ist.')
+HOST = f'{REGION}.voice.zrzur.com'
+# Signed LiveKit webhooks go to voice-ingress through the main server's API host, per node.
+WEBHOOK_URL = f'https://api.zrzur.com/ingress/{REGION}'
 
 ROOT.mkdir(parents=True, exist_ok=True)
 os.chmod(ROOT, 0o700)
@@ -40,7 +50,7 @@ webhook:
     - {WEBHOOK_URL}
 turn:
   enabled: true
-  domain: voice.zrzur.com
+  domain: {HOST}
   udp_port: 3478
 logging:
   level: info
@@ -82,15 +92,15 @@ volumes:
   caddy_data:
   caddy_config:
 '''
-proxy = '''{
+proxy = f'''{{
     admin off
-    servers {
+    servers {{
         protocols h1 h2
-    }
-}
-voice.zrzur.com {
+    }}
+}}
+{HOST} {{
     reverse_proxy 127.0.0.1:7880
-}
+}}
 '''
 for name, text in [('livekit.yaml', livekit), ('compose.yml', compose), ('Caddyfile', proxy)]:
     path = ROOT / name

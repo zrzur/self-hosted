@@ -31,7 +31,7 @@ Secrets are never stored in this repository, in shell history or in chat.
 
 ## Voice server
 
-On the voice server: `bash bootstrap-host.sh`, then `ZRZUR_VOICE_IP=<public IPv4 of the voice server> python3 voice/prepare-voice.py` and `docker compose up -d` in `/opt/zrzur/voice`. It generates the LiveKit key/secret on that server and sends signed webhooks to `https://api.zrzur.com/ingress/fra`. Copy `/opt/zrzur/voice/credentials.json` to `/etc/zrzur/voice.json` on main through an SSH pipe before `prepare-config.py`.
+On the voice server: `bash bootstrap-host.sh`, then `ZRZUR_VOICE_IP=<public IPv4 of the voice server> ZRZUR_VOICE_REGION=<airport code, e.g. fra> python3 voice/prepare-voice.py` and `docker compose up -d` in `/opt/zrzur/voice`. It generates the LiveKit key/secret on that server and sends signed webhooks to `https://api.zrzur.com/ingress/<code>`. Each voice server is named by its city's airport code and answers on `<code>.voice.zrzur.com` (Frankfurt: `fra.voice.zrzur.com`); its Cloudflare record is "DNS only", since calls use UDP ports the proxy does not carry. A new server is one more `[hosts.livekit]` line and `[api.livekit.nodes.<code>]` block on main, and one more origin in `CSP_VOICE`. Copy `/opt/zrzur/voice/credentials.json` to `/etc/zrzur/voice.json` on main through an SSH pipe before `prepare-config.py`.
 
 Registration is invite-only.
 
@@ -51,7 +51,7 @@ Some pieces depend on each other. Deploy them in this order:
 
 1. **API, then web, before the captcha key.** Deploy the API with the sign-in step-up and the web image whose login form runs the captcha when asked (`app.zrzur.com` and `beta.zrzur.com`). Only then run `enter-captcha.py` and recreate the api: an older web app shown a `CaptchaFailed` answer on sign-in has no way to solve it.
 2. **The website before this Caddyfile.** Publish the zrzur.com build that loads `/theme.js` first, then reload Caddy with the new `zrzur.com` block. The older pages have an inline theme script that the new page policy refuses (the page would still work, but Arabic pages would get their right-to-left direction only once the site's script runs).
-3. **The web image's environment.** The `web` and `web-beta` services need `CSP_API_URL: http://api:14702` (the page policy reads the API root on the internal network for the voice nodes, files and link proxy) and may name the voice host with `CSP_VOICE: wss://voice.zrzur.com` for the time before the first read. Without them the web server reads the public API address and retries every 15 to 30 seconds until it answers.
+3. **The web image's environment.** The `web` and `web-beta` services need `CSP_API_URL: http://api:14702` (the page policy reads the API root on the internal network for the voice nodes, files and link proxy) and may name the voice host with `CSP_VOICE: "wss://fra.voice.zrzur.com"` (space separated, one per voice server) for the time before the first read. Without them the web server reads the public API address and retries every 15 to 30 seconds until it answers.
 
 ## Security headers
 
