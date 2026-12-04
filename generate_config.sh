@@ -113,6 +113,35 @@ if [ "${REVOLT__FILES__S3__ACCESS_KEY_ID:-}" = "" ] || [ "${REVOLT__FILES__S3__S
     loadSecrets
 fi
 
+# Passwords for MongoDB, Valkey (Redis) and RabbitMQ, unique to this install.
+# A release server refuses to start with a database URL that has no password,
+# or with the example RabbitMQ password. Letters and digits only, so they go
+# into the connection URLs as they are.
+if [ "${MONGO_INITDB_ROOT_PASSWORD:-}" = "" ]; then
+    echo "Generating the MongoDB password..."
+    MONGO_SECRET="$(random_token 40)"
+    printf "MONGO_INITDB_ROOT_USERNAME='zrzur'\n" >> secrets.env
+    printf "MONGO_INITDB_ROOT_PASSWORD='%s'\n" "$MONGO_SECRET" >> secrets.env
+    printf "REVOLT__DATABASE__MONGODB='mongodb://zrzur:%s@database/'\n" "$MONGO_SECRET" >> secrets.env
+    loadSecrets
+fi
+if [ "${VALKEY_PASSWORD:-}" = "" ]; then
+    echo "Generating the Valkey (Redis) password..."
+    VALKEY_SECRET="$(random_token 40)"
+    printf "VALKEY_PASSWORD='%s'\n" "$VALKEY_SECRET" >> secrets.env
+    printf "REVOLT__DATABASE__REDIS='redis://:%s@redis/'\n" "$VALKEY_SECRET" >> secrets.env
+    loadSecrets
+fi
+if [ "${RABBITMQ_DEFAULT_PASS:-}" = "" ]; then
+    echo "Generating the RabbitMQ password..."
+    RABBIT_SECRET="$(random_token 40)"
+    printf "RABBITMQ_DEFAULT_USER='zrzur'\n" >> secrets.env
+    printf "RABBITMQ_DEFAULT_PASS='%s'\n" "$RABBIT_SECRET" >> secrets.env
+    printf "REVOLT__RABBIT__USERNAME='zrzur'\n" >> secrets.env
+    printf "REVOLT__RABBIT__PASSWORD='%s'\n" "$RABBIT_SECRET" >> secrets.env
+    loadSecrets
+fi
+
 # The link proxy refuses to sign tickets without this key; an empty key stays off
 if [ "${REVOLT__JANUARY__PROXY_KEY:-}" = "" ]; then
     echo "Generating the link proxy key..."
@@ -155,7 +184,7 @@ echo "Configuring Zrzur with hostname $DOMAIN"
 
 STOAT_HOSTNAME="https://$DOMAIN"
 
-read -rp "Would you like to place Zrzur behind another reverse proxy? [y/N]: "
+if [ -n "${ZRZUR_BEHIND_PROXY:-}" ]; then REPLY=$ZRZUR_BEHIND_PROXY; else read -rp "Would you like to place Zrzur behind another reverse proxy? [y/N]: "; fi
 if [ "$REPLY" = "y" ] || [ "$REPLY" = "Y" ]; then
     echo "Yes received. Configuring for reverse proxy."
     STOAT_HOSTNAME=':80'
@@ -172,7 +201,7 @@ else
     echo "STOAT_DOMAIN=$DOMAIN" > .env
 fi
 
-read -rp "Would you like to enable camera and screen sharing? [Y/n]: "
+if [ -n "${ZRZUR_VIDEO:-}" ]; then REPLY=$ZRZUR_VIDEO; else read -rp "Would you like to enable camera and screen sharing? [Y/n]: "; fi
 if [ "$REPLY" = "n" ] || [ "$REPLY" = "N" ]; then
     echo "No received. Not configuring video."
 else
@@ -277,6 +306,7 @@ echo "  tcp_port: 7881" >> livekit.yml
 echo "" >> livekit.yml
 echo "redis:" >> livekit.yml
 echo "  address: redis:6379" >> livekit.yml
+echo "  password: $VALKEY_PASSWORD" >> livekit.yml
 echo "" >> livekit.yml
 echo "turn:" >> livekit.yml
 echo "  enabled: false" >> livekit.yml
