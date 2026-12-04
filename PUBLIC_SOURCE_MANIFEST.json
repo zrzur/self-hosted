@@ -16,8 +16,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "f6d5fa2938a617ec410ef5ffa40386a7acc70d01bc0442319a92bc611c05624e",
-      "bytes": 5925,
+      "sha256": "f02f073ee96e944130559cd6db3aa77af139729c4a8d6c92adfb2c719113375a",
+      "bytes": 6130,
       "category": "reviewed-build-and-ci"
     },
     {
