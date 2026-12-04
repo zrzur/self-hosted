@@ -119,6 +119,9 @@ jobs:
           docker compose ps -a
           # the API prints its whole configuration at start: keep that line out of the log
           docker compose logs --no-color --tail=80 | grep -v "Settings {"
+          # the first start of the API: why it stopped the first time
+          echo "----- first lines of the API log -----"
+          docker compose logs --no-color api | grep -v "Settings {" | head -60
       - name: Stop
         if: always()
         run: docker compose down -v
