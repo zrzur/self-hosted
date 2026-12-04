@@ -1,7 +1,9 @@
 name: zrzur
 
-# Quick-start stack. Application images are built by the zrzur/backend and zrzur/web CI
-# (ghcr.io/zrzur/*). Pin versions with ZRZUR_BACKEND_TAG / ZRZUR_WEB_TAG (default: main).
+# Quick-start stack. The application images are public, built by the zrzur/backend and
+# zrzur/web CI (ghcr.io/zrzur/*). Pin versions with ZRZUR_BACKEND_TAG / ZRZUR_WEB_TAG
+# (default: stable, the latest release; for example ZRZUR_BACKEND_TAG=26.3.5).
+# Every password and key comes from secrets.env, written by ./generate_config.sh.
 # For a real server use production/ instead. Data-plane only (no app images):
 #   docker compose -f compose.yml -f compose.local.yml up -d
 
@@ -10,10 +12,12 @@ services:
   database:
     image: docker.io/mongo:9.0.4
     restart: always
+    # MONGO_INITDB_ROOT_USERNAME / _PASSWORD: the server refuses a database without a password
+    env_file: secrets.env
     volumes:
       - ./data/db:/data/db
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok?0:1)"]
       interval: 10s
       timeout: 10s
       retries: 5
@@ -23,15 +27,22 @@ services:
   redis:
     image: docker.io/valkey/valkey:9.0.2-alpine
     restart: always
+    env_file: secrets.env
+    command: ["sh", "-c", "exec valkey-server --appendonly yes --requirepass \"$$VALKEY_PASSWORD\""]
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$VALKEY_PASSWORD valkey-cli ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   # RabbitMQ: Internal message broker
   rabbit:
     image: docker.io/rabbitmq:4.4.0
     restart: always
-    environment:
-      # Public example values for local use, not for production: generate your own.
-      RABBITMQ_DEFAULT_USER: rabbituser
-      RABBITMQ_DEFAULT_PASS: rabbitpass
+    # RABBITMQ_DEFAULT_USER / _PASS, generated for this install
+    env_file: secrets.env
     volumes:
       - ./data/rabbit:/var/lib/rabbitmq
     healthcheck:
@@ -89,7 +100,7 @@ services:
       database:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
       rabbit:
         condition: service_healthy
     volumes:
@@ -106,7 +117,7 @@ services:
       database:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     volumes:
       - type: bind
         source: ./Revolt.toml
@@ -171,7 +182,7 @@ services:
       database:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
       rabbit:
         condition: service_healthy
     volumes:
@@ -180,7 +191,7 @@ services:
         target: /Revolt.toml
     restart: always
 
-   # Voice ingress daemon
+  # Voice ingress daemon
   voice-ingress:
     image: ghcr.io/zrzur/voice-ingress:${ZRZUR_BACKEND_TAG:-stable}
     env_file: secrets.env
@@ -199,7 +210,7 @@ services:
     image: docker.io/livekit/livekit-server:v1.13.10
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
     command: --config /etc/livekit.yml
     ports:
       - "7881:7881"

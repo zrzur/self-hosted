@@ -6,6 +6,20 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+### Added
+
+- A full self-hosting guide, [docs/self-hosting.md](docs/self-hosting.md): DNS, ports, captcha, email, updates, backups, security and troubleshooting.
+- CI starts the whole stack from the public images and signs up, signs in, makes a server and sends a message, on every change.
+- `generate_config.sh` takes its answers from `ZRZUR_BEHIND_PROXY` and `ZRZUR_VIDEO`, so it runs without questions.
+
+### Fixed
+
+- The quick-start stack now starts with release images: `generate_config.sh` generates passwords for MongoDB, Valkey and RabbitMQ, which the server refuses to run without, and LiveKit gets the Valkey password.
+
+### Changed
+
+- The application images on ghcr.io/zrzur are public. The stack uses the latest release (`stable`) by default.
+
 ## [26.3.3] - 2026-11-29
 
 ### Changed

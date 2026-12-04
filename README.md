@@ -47,7 +47,9 @@ docker compose config --quiet
 docker compose up -d
 ```
 
-The application images (`ghcr.io/zrzur/*`) are not public yet. Until they are, build them from [zrzur/backend](https://github.com/zrzur/backend) and [zrzur/web](https://github.com/zrzur/web).
+**Full guide:** [docs/self-hosting.md](./docs/self-hosting.md) covers DNS, ports, the captcha, email, updates, backups, security and troubleshooting.
+
+The application images (`ghcr.io/zrzur/*`) are public and built from the public source of [zrzur/backend](https://github.com/zrzur/backend) and [zrzur/web](https://github.com/zrzur/web). By default the stack runs the latest release (`stable`); pin one with `ZRZUR_BACKEND_TAG` and `ZRZUR_WEB_TAG`. CI starts this whole stack on every change and signs up, signs in, makes a server and sends a message.
 
 The data services alone, for local development:
 
@@ -57,9 +59,9 @@ docker compose -f compose.yml -f compose.local.yml up -d
 
 ### Before anyone else can reach the server
 
-- `./generate_config.sh` creates the file encryption key, the VAPID key pair and the LiveKit key and secret in `secrets.env`. **Keep that file private.**
-- The RabbitMQ and MinIO passwords in `compose.yml` are public example values, published with the upstream project. Replace each one; generate it with `openssl rand -base64 32`.
-- MongoDB and Redis have no password and must stay on the internal Docker network.
+- `./generate_config.sh` creates every password and key in `secrets.env`: MongoDB, Valkey and RabbitMQ passwords, the MinIO login, the file encryption key, the VAPID key pair, the LiveKit key and secret and the link preview keys. **Keep that file private and back it up.**
+- Sign-up needs your own Cloudflare Turnstile keys; the script asks for them.
+- The databases publish no ports and stay on the internal Docker network.
 - Set your real domain and TLS yourself. The localhost values are for local testing only.
 
 ## Configuration
@@ -84,6 +86,7 @@ Run it again with `--overwrite` to replace the configuration: it keeps the keys 
 | [`Caddyfile`](./Caddyfile) | Reverse proxy |
 | [`generate_config.sh`](./generate_config.sh) | Creates the configuration and the keys |
 | [`secrets.env.example`](./secrets.env.example) | The names of the secrets, with no values |
+| [`docs/self-hosting.md`](./docs/self-hosting.md) | The full self-hosting guide |
 | [`migrations/`](./migrations) | Database migrations |
 | [`production/`](./production) | The stack of the official zrzur.com servers ([README](./production/README.md)) |
 
