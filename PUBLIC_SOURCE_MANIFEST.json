@@ -34,8 +34,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "f596bcc4d6526d92f99e0fed35b7e629d2ac13ec180760494821dd581c1515f8",
-      "bytes": 4499,
+      "sha256": "a132c5b9b117e672f4e757b393d2798abfd18875af21f72aff4f3c87a7c5a334",
+      "bytes": 5021,
       "category": "public-documentation"
     },
     {
@@ -130,8 +130,8 @@
     },
     {
       "path": "generate_config.sh",
-      "sha256": "1caf69c2da8b90f1bb5e47efe6e2257114a831c68cf0d9d66da98cdfd308d953",
-      "bytes": 15560,
+      "sha256": "ad08a245c97047300aba0077268195d6b751f334d62cf82cb4242d4409bca1df",
+      "bytes": 15757,
       "category": "product-source-or-build-manifest"
     },
     {
