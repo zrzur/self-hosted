@@ -91,8 +91,8 @@ The first start takes a minute: MongoDB, Valkey and RabbitMQ start first, the se
 By default the images are the latest release (`stable`). To pin a release, add the tags to the `.env` file next to `compose.yml`, after running the script (it rewrites `.env` each run):
 
 ```bash
-echo "ZRZUR_BACKEND_TAG=26.3.5" >> .env
-echo "ZRZUR_WEB_TAG=26.3.5" >> .env
+echo "ZRZUR_BACKEND_TAG=26.4.0" >> .env
+echo "ZRZUR_WEB_TAG=26.4.0" >> .env
 ```
 
 ## 6. Check that it works
@@ -201,6 +201,6 @@ See what a service says: `docker compose logs --tail=100 api` (or `events`, `aut
 | MongoDB authentication fails after an earlier install | MongoDB creates its user only on an empty `data/db`. If `data/db` was created without a password, back it up and either start from an empty folder or create the user from `secrets.env` yourself. |
 | The site has no certificate | DNS does not point at the server yet, or port 80/443 is closed. `docker compose logs caddy` says which. |
 | Voice connects but nobody hears anything | UDP 50000–50100 or TCP 7881 is blocked by a firewall. |
-| `pull access denied` for an image | Check the tag: `stable`, `beta`, a release such as `26.3.5`, or `sha-<commit>`. |
+| `pull access denied` for an image | Check the tag: `stable`, `beta`, a release such as `26.4.0`, or `sha-<commit>`. |
 
 Questions are welcome on the [official server](https://zrzur.cc/zrzur). Bugs go to the issues of the repository they belong to.

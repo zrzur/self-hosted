@@ -6,6 +6,8 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+## [26.4.0] - 2026-12-06
+
 ### Added
 
 - A full self-hosting guide, [docs/self-hosting.md](docs/self-hosting.md): DNS, ports, captcha, email, updates, backups, security and troubleshooting.
@@ -24,7 +26,7 @@ This repository holds the compose files and settings; the features themselves sh
 
 ### Security
 
-- The quick-start web server keeps its internal numbers closed for every spelling of the address, and the setup script creates the files that hold secrets private from the first moment.
+- Hardening of the quick-start web server and of the setup script, which now creates the files that hold secrets readable by their owner only.
 
 ## [26.3.3] - 2026-11-29
 
@@ -97,7 +99,8 @@ First Zrzur release, derived from [stoatchat/self-hosted](https://github.com/sto
 - Production stack for the official servers: open sign-up with optional hCaptcha keys, a generated media proxy key, `events.zrzur.com` for the gateway, and the admin console on localhost only.
 - Website caching: pages always checked, stable files for an hour, hashed files for a year.
 
-[Unreleased]: https://github.com/zrzur/self-hosted/compare/v26.3.3...HEAD
+[Unreleased]: https://github.com/zrzur/self-hosted/compare/v26.4.0...HEAD
+[26.4.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.4.0
 [26.3.3]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.3
 [26.3.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.0
 [26.1.0-beta.3]: https://github.com/zrzur/self-hosted/releases/tag/v26.1.0-beta.3
