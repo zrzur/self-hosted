@@ -25,7 +25,8 @@
 		}
 	}
 
-	route /api* {
+	@svc_api path /api /api/*
+	route @svc_api {
 		uri strip_prefix /api
 		reverse_proxy http://api:14702 {
 			# one address, the real client: the API reads a single value
@@ -43,7 +44,8 @@
 		}
 	}
 
-	route /autumn* {
+	@svc_autumn path /autumn /autumn/*
+	route @svc_autumn {
 		uri strip_prefix /autumn
 		reverse_proxy http://autumn:14704 {
 			# one address, the real client: the API reads a single value
@@ -54,7 +56,8 @@
 
 	# Only the media proxy is public. /embed is for our own API (it needs
 	# january.embed_key), and the rest of January is not served at all.
-	route /january/proxy* {
+	@svc_januaryproxy path /january/proxy /january/proxy/*
+	route @svc_januaryproxy {
 		uri strip_prefix /january
 		reverse_proxy http://january:14705 {
 			# one address, the real client: the API reads a single value
@@ -66,7 +69,8 @@
 		respond 404
 	}
 
-	route /gifbox* {
+	@svc_gifbox path /gifbox /gifbox/*
+	route @svc_gifbox {
 		uri strip_prefix /gifbox
 		reverse_proxy http://gifbox:14706 {
 			# one address, the real client: the API reads a single value
@@ -75,14 +79,16 @@
 		}
 	}
 
-	route /livekit* {
+	@svc_livekit path /livekit /livekit/*
+	route @svc_livekit {
 		uri strip_prefix /livekit
 		reverse_proxy http://livekit:7880 {
 			header_down Location "^/" "/livekit/"
 		}
 	}
 
-	route /ingress* {
+	@svc_ingress path /ingress /ingress/*
+	route @svc_ingress {
 		uri strip_prefix /ingress
 		reverse_proxy http://voice-ingress:8500 {
 			header_down Location "^/" "/ingress/"

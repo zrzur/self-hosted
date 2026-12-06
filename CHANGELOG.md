@@ -22,6 +22,10 @@ This repository holds the compose files and settings; the features themselves sh
 
 - The application images on ghcr.io/zrzur are public. The stack uses the latest release (`stable`) by default.
 
+### Security
+
+- The quick-start web server keeps its internal numbers closed for every spelling of the address, and the setup script creates the files that hold secrets private from the first moment.
+
 ## [26.3.3] - 2026-11-29
 
 ### Changed

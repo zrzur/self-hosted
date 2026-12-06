@@ -11,6 +11,12 @@ usage() {
     exit 1
 }
 
+# Files that hold secrets are created private from the start (mode 600), so no
+# other account on the machine can read them between creation and a later chmod.
+private_file() {
+    (umask 077 && : > "$1") && chmod 600 "$1"
+}
+
 loadSecrets() {
     SECRETS_FOUND=1
     chmod 600 secrets.env
@@ -73,7 +79,7 @@ if test -f "Revolt.toml"; then
 fi
 
 if [ "$SECRETS_FOUND" -eq "0" ]; then
-    cp secrets.env.example secrets.env
+    (umask 077 && cp secrets.env.example secrets.env)
     loadSecrets
 else
     echo "Checking if secrets file needs to be updated..."
@@ -83,7 +89,8 @@ else
         echo "Renaming secrets.env to secrets.env.old"
         mv secrets.env secrets.env.old
         echo "Copying old secrets to new format..."
-        cp secrets.env.example secrets.env
+        (umask 077 && cp secrets.env.example secrets.env)
+        chmod 600 secrets.env
         printf "REVOLT__PUSHD__VAPID__PRIVATE_KEY='%s'\n" $PUSHD_VAPID_PRIVATEKEY >> secrets.env
         printf "REVOLT__PUSHD__VAPID__PUBLIC_KEY='%s'\n" $PUSHD_VAPID_PUBLICKEY >> secrets.env
         echo "" >> secrets.env
@@ -299,7 +306,8 @@ echo "" >> Revolt.toml
 echo "[hosts.livekit]" >> Revolt.toml
 echo "worldwide = \"wss://$DOMAIN/livekit\"" >> Revolt.toml
 
-# livekit yml
+# livekit yml (created private first: it receives the LiveKit and Valkey secrets)
+private_file livekit.yml
 echo "rtc:" > livekit.yml
 echo "  use_external_ip: true" >> livekit.yml
 echo "  port_range_start: 50000" >> livekit.yml

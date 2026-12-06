@@ -72,9 +72,9 @@ None of these files are committed (see `.gitignore`). **Back up `secrets.env` no
 To run the script without questions (in scripts or CI), set the answers first: `ZRZUR_BEHIND_PROXY=n ZRZUR_VIDEO=y`, and put the two Turnstile keys in `secrets.env` before the run:
 
 ```bash
-printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='your-site-key'\n" > secrets.env
+(umask 077; : > secrets.env)
+printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='your-site-key'\n" >> secrets.env
 printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='your-secret-key'\n" >> secrets.env
-chmod 600 secrets.env
 ZRZUR_BEHIND_PROXY=n ZRZUR_VIDEO=y ./generate_config.sh chat.example.com < /dev/null
 ```
 
