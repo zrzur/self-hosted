@@ -289,7 +289,9 @@ echo "app = \"https://$DOMAIN\"" >> Revolt.toml
 echo "api = \"https://$DOMAIN/api\"" >> Revolt.toml
 echo "events = \"wss://$DOMAIN/ws\"" >> Revolt.toml
 echo "autumn = \"https://$DOMAIN/autumn\"" >> Revolt.toml
-echo "january = \"https://$DOMAIN/january\"" >> Revolt.toml
+# The API calls January inside the stack; browsers use the public path.
+echo "january = \"http://january:14705\"" >> Revolt.toml
+echo "january_public = \"https://$DOMAIN/january\"" >> Revolt.toml
 echo "gifbox = \"https://$DOMAIN/gifbox\"" >> Revolt.toml
 
 # livekit hostname
@@ -318,6 +320,8 @@ echo "webhook:" >> livekit.yml
 echo "  api_key: $REVOLT__API__LIVEKIT__NODES__WORLDWIDE__KEY" >> livekit.yml
 echo "  urls:" >> livekit.yml
 echo "  - \"http://voice-ingress:8500/worldwide\"" >> livekit.yml
+# livekit.yml holds the LiveKit secret
+chmod 600 livekit.yml
 
 # livekit config
 echo "" >> Revolt.toml

@@ -14,6 +14,8 @@ This repository holds the compose files and settings; the features themselves sh
 
 ### Fixed
 
+- Link previews work in the quick start: the API reaches January inside the stack (`january = "http://january:14705"`), browsers keep the public `/january` path (`january_public`).
+- `livekit.yml`, which holds the LiveKit secret, is readable by its owner only.
 - The quick-start stack now starts with release images: `generate_config.sh` generates passwords for MongoDB, Valkey and RabbitMQ, which the server refuses to run without, and LiveKit gets the Valkey password.
 
 ### Changed
@@ -70,6 +72,8 @@ This repository holds the compose files and settings; the features themselves sh
 
 ### Fixed
 
+- Link previews work in the quick start: the API reaches January inside the stack (`january = "http://january:14705"`), browsers keep the public `/january` path (`january_public`).
+- `livekit.yml`, which holds the LiveKit secret, is readable by its owner only.
 - The media proxy reaches January at `/proxy` again.
 - The zrzur.com page policy allows Cloudflare Turnstile for the report form.
 - The website answers a real 404 status with the prerendered page in the address's language.
