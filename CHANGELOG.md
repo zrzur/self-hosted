@@ -6,7 +6,7 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
-## [26.4.0] - 2026-12-06
+## [26.4.0] - 2026-12-09
 
 ### Added
 
