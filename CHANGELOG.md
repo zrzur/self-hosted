@@ -6,6 +6,8 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+## [26.4.0] - 2026-12-09
+
 ### Added
 
 - A full self-hosting guide, [docs/self-hosting.md](docs/self-hosting.md): DNS, ports, captcha, email, updates, backups, security and troubleshooting.
@@ -14,11 +16,17 @@ This repository holds the compose files and settings; the features themselves sh
 
 ### Fixed
 
+- Link previews work in the quick start: the API reaches January inside the stack (`january = "http://january:14705"`), browsers keep the public `/january` path (`january_public`).
+- `livekit.yml`, which holds the LiveKit secret, is readable by its owner only.
 - The quick-start stack now starts with release images: `generate_config.sh` generates passwords for MongoDB, Valkey and RabbitMQ, which the server refuses to run without, and LiveKit gets the Valkey password.
 
 ### Changed
 
 - The application images on ghcr.io/zrzur are public. The stack uses the latest release (`stable`) by default.
+
+### Security
+
+- Hardening of the quick-start web server and of the setup script, which now creates the files that hold secrets readable by their owner only.
 
 ## [26.3.3] - 2026-11-29
 
@@ -70,6 +78,8 @@ This repository holds the compose files and settings; the features themselves sh
 
 ### Fixed
 
+- Link previews work in the quick start: the API reaches January inside the stack (`january = "http://january:14705"`), browsers keep the public `/january` path (`january_public`).
+- `livekit.yml`, which holds the LiveKit secret, is readable by its owner only.
 - The media proxy reaches January at `/proxy` again.
 - The zrzur.com page policy allows Cloudflare Turnstile for the report form.
 - The website answers a real 404 status with the prerendered page in the address's language.
@@ -89,7 +99,8 @@ First Zrzur release, derived from [stoatchat/self-hosted](https://github.com/sto
 - Production stack for the official servers: open sign-up with optional hCaptcha keys, a generated media proxy key, `events.zrzur.com` for the gateway, and the admin console on localhost only.
 - Website caching: pages always checked, stable files for an hour, hashed files for a year.
 
-[Unreleased]: https://github.com/zrzur/self-hosted/compare/v26.3.3...HEAD
+[Unreleased]: https://github.com/zrzur/self-hosted/compare/v26.4.0...HEAD
+[26.4.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.4.0
 [26.3.3]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.3
 [26.3.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.0
 [26.1.0-beta.3]: https://github.com/zrzur/self-hosted/releases/tag/v26.1.0-beta.3
