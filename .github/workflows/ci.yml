@@ -98,7 +98,8 @@ jobs:
         run: |
           set -eu
           api=https://localhost/api
-          email="ci-$RANDOM@example.com"; pass="Ci-$(openssl rand -hex 12)"
+          # example.com is on the backend's list of throwaway mail domains; example.org is not
+          email="ci-$RANDOM@example.org"; pass="Ci-$(openssl rand -hex 12)"
           code=$(curl -sk -o create.json -w '%{http_code}' -X POST "$api/auth/account/create" \
             -H 'content-type: application/json' \
             -d "{\"email\":\"$email\",\"password\":\"$pass\",\"captcha\":\"XXXX.DUMMY.TOKEN.XXXX\",\"birth_month\":\"2000-01\"}")
