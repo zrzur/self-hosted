@@ -160,14 +160,14 @@
     },
     {
       "path": "production/Caddyfile",
-      "sha256": "680e2d5f714869bb0b00c5f281c4277b9e06ecf19e29835d3c58d513f772ebc7",
-      "bytes": 8996,
+      "sha256": "a3e3cf892993ac44dbe4fe34b48d9c6f769697e681ada5306b46e2d3c33f6c44",
+      "bytes": 10170,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "production/README.md",
-      "sha256": "15bd2e59b94d0772258204e34c3eeabedbf9343377bd13a91d011e559e1f0de2",
-      "bytes": 8446,
+      "sha256": "e49de21503675e3208589edea6d6590344738bd603aeef06c6fb4366781bc3cc",
+      "bytes": 8656,
       "category": "public-documentation"
     },
     {
@@ -178,8 +178,8 @@
     },
     {
       "path": "production/compose.yml",
-      "sha256": "976abffaad27fc88388597d4010f693ba6e34ea3996592e7832eec92c833657d",
-      "bytes": 8478,
+      "sha256": "31c5be06397eaf5dbfd12794817761eb9f39a65e29221630209801431c31f00d",
+      "bytes": 8803,
       "category": "product-source-or-build-manifest"
     },
     {
