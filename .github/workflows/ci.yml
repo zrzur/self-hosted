@@ -77,6 +77,11 @@ jobs:
           printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='1x00000000000000000000AA'\n" > secrets.env
           printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='1x0000000000000000000000000000000AA'\n" >> secrets.env
           ./generate_config.sh localhost < /dev/null
+          # The test keys above are example values, which a release build of
+          # the API refuses (backend f70d08f). This run is on localhost, the
+          # one case where the backend accepts ZRZUR_ALLOW_EXAMPLE_SECRETS=local;
+          # it is ignored with production = true or a public API host.
+          printf "ZRZUR_ALLOW_EXAMPLE_SECRETS=local\n" >> secrets.env
           for f in Revolt.toml livekit.yml .env.web stoat.json; do test -s "$f"; done
           # names only, never values
           cut -d= -f1 secrets.env | sort
