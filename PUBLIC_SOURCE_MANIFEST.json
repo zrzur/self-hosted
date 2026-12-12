@@ -34,8 +34,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "f596bcc4d6526d92f99e0fed35b7e629d2ac13ec180760494821dd581c1515f8",
-      "bytes": 4499,
+      "sha256": "0cc24a3dc1d391693e9d712bc3a4537510e88ae16b0c6bc888ae9c5c32409ec9",
+      "bytes": 4764,
       "category": "public-documentation"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "Caddyfile",
-      "sha256": "8797b614840e309fca1eae6cbd26152dbdc3a2fca067af67147a829361f4a395",
-      "bytes": 2276,
+      "sha256": "0f78c06cebcffa0102d9c6c0584ae461161b409de30ba3d5aeb8163c1fea9bb0",
+      "bytes": 2854,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -160,8 +160,8 @@
     },
     {
       "path": "production/Caddyfile",
-      "sha256": "680e2d5f714869bb0b00c5f281c4277b9e06ecf19e29835d3c58d513f772ebc7",
-      "bytes": 8996,
+      "sha256": "4a0fa221f36367f6565bd4d1582044f710abdd0c5bb5572649db3ad53a5eaac8",
+      "bytes": 9281,
       "category": "product-source-or-build-manifest"
     },
     {
