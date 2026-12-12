@@ -22,7 +22,7 @@
     },
     {
       "path": ".github/workflows/source-check.yml",
-      "sha256": "e2812dcffb93bbb749b9ca3d46d40e44d0e9a168c8930b0bf4427b957c7b0638",
+      "sha256": "91d265c77ac7fab3f16caf3e2066502444a43f27506eef201347ddfa115199b8",
       "bytes": 963,
       "category": "reviewed-build-and-ci"
     },
@@ -34,8 +34,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "c893fe4f907699c60bcf6c0961712c79e46b7ef15075775b68915462817fc001",
-      "bytes": 5273,
+      "sha256": "d9f06b50ec121f526bef70378a0233b07acb9d5d8e48fa4abb7f16eaecbd6612",
+      "bytes": 6547,
       "category": "public-documentation"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "Caddyfile",
-      "sha256": "10ef3ea1e5dd32cf47175baedd138d4ab8c32a5ad7dd038e8bae8ca6567b1181",
-      "bytes": 2526,
+      "sha256": "90678c304190cd6768c23c3c9b9bd0f478d9de91b69701287b1c995b3b23c07a",
+      "bytes": 3104,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -88,7 +88,7 @@
     },
     {
       "path": "RELEASE.json",
-      "sha256": "8f392ee2e51d37aec66fbcf4590dd6ad57b9c3c0242eb708583f50455510a5e5",
+      "sha256": "8230bb0a1cce4c41d65e572af87e44bb95925e811d40a211308cb07aba5705e3",
       "bytes": 292,
       "category": "product-source-or-build-manifest"
     },
@@ -106,8 +106,8 @@
     },
     {
       "path": "ZRZUR_RELEASE.md",
-      "sha256": "04ca0397628fc9655992785b6821fd3be1c68a7b5ecd4bcce6dec39b84dafe6a",
-      "bytes": 1417,
+      "sha256": "1aa44843fd5d4ce6e5960f6ab47ead06c789a0b9c1e7f3e9da3858e279008b00",
+      "bytes": 2028,
       "category": "public-documentation"
     },
     {
@@ -130,8 +130,8 @@
     },
     {
       "path": "generate_config.sh",
-      "sha256": "73cb357642ec4286878990b8ad7742e238fb7a55f6d9d18fd4c21d6fc41dfa66",
-      "bytes": 16136,
+      "sha256": "a0b3ed2c9124219aad56036a3b0751f92ccd572a0f03b48ba03e403ef8e82102",
+      "bytes": 17709,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -160,8 +160,8 @@
     },
     {
       "path": "production/Caddyfile",
-      "sha256": "a3e3cf892993ac44dbe4fe34b48d9c6f769697e681ada5306b46e2d3c33f6c44",
-      "bytes": 10170,
+      "sha256": "87000883ee2694096d4a6f4298719757f48ee1be4910739c48ad5149afc2312e",
+      "bytes": 10455,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -178,8 +178,8 @@
     },
     {
       "path": "production/compose.yml",
-      "sha256": "31c5be06397eaf5dbfd12794817761eb9f39a65e29221630209801431c31f00d",
-      "bytes": 8803,
+      "sha256": "71c1b39c5daa7cdb7d8fb7c79f2a27602d7b35007b45909112801a352b1728c6",
+      "bytes": 8926,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -244,8 +244,8 @@
     },
     {
       "path": "secrets.env.example",
-      "sha256": "41c4c11b7b92129c5901857fab03307ebdb549b18b6a98f5bfaade39e3b5a1db",
-      "bytes": 2506,
+      "sha256": "fcefbb8ac3fadf85c40c37b7ac26d292504d208e0d00f6b38a53303c5de7f1ec",
+      "bytes": 2823,
       "category": "product-source-or-build-manifest"
     }
   ],

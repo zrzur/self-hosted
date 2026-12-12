@@ -187,6 +187,24 @@ if [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET:-}" = "" ] || [ "${REVO
     fi
 fi
 
+# Encryption at rest (Zrzur 26.5): e-mail addresses and two-factor secrets are
+# stored sealed and passwords are peppered. A release server refuses to start
+# with the example keys. Made once and kept in secrets.env, never replaced:
+# a lost or changed index key or pepper stops every login. Back up secrets.env.
+if [ "${REVOLT__CRYPTO__INDEX_KEY:-}" = "" ] || [ "${REVOLT__CRYPTO__PEPPER:-}" = "" ] || [ "${ZRZUR_CRYPTO_SEAL_KEY:-}" = "" ]; then
+    if [ "${REVOLT__CRYPTO__INDEX_KEY:-}${REVOLT__CRYPTO__PEPPER:-}${ZRZUR_CRYPTO_SEAL_KEY:-}" != "" ]; then
+        echo "secrets.env has only some of the encryption-at-rest keys (REVOLT__CRYPTO__INDEX_KEY, REVOLT__CRYPTO__PEPPER, ZRZUR_CRYPTO_SEAL_KEY)."
+        echo "Refusing to make new ones over them: restore the missing ones from your backup."
+        exit 1
+    fi
+    echo "Generating the encryption-at-rest keys (back up secrets.env: without them nobody can sign in)..."
+    random_key() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
+    printf "REVOLT__CRYPTO__INDEX_KEY='%s'\n" "$(random_key)" >> secrets.env
+    printf "REVOLT__CRYPTO__PEPPER='%s'\n" "$(random_key)" >> secrets.env
+    printf "ZRZUR_CRYPTO_SEAL_KEY='%s'\n" "$(random_key)" >> secrets.env
+    loadSecrets
+fi
+
 echo "Configuring Zrzur with hostname $DOMAIN"
 
 STOAT_HOSTNAME="https://$DOMAIN"
@@ -337,6 +355,13 @@ echo "[api.livekit.nodes.worldwide]" >> Revolt.toml
 echo "url = \"http://livekit:7880\"" >> Revolt.toml
 echo "lat = 0.0" >> Revolt.toml
 echo "lon = 0.0" >> Revolt.toml
+
+# Encryption at rest: the sealing key list lives here (a list cannot come from
+# an environment variable); its value comes from secrets.env. index_key and
+# pepper come from secrets.env directly.
+echo "" >> Revolt.toml
+echo "[crypto]" >> Revolt.toml
+echo "keys = [{ id = \"k1\", key = \"$ZRZUR_CRYPTO_SEAL_KEY\" }]" >> Revolt.toml
 
 # Video config
 # We'll enable 1080p video by default, that should be high enough for most users.

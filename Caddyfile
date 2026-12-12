@@ -8,6 +8,23 @@
 }
 
 {$HOSTNAME} {
+	# Browsers use HTTPS only from now on (HSTS; ignored on plain http). On a
+	# domain you only try things on, set HSTS_MAX_AGE=0. nosniff and the
+	# referrer rule for the API's JSON too (the web container sends its own).
+	header {
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:31536000}; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# no dotfile (.env, .git, …) from any upstream, except /.well-known/
+	@dotfiles {
+		path_regexp dotfiles (^|/)\.
+		not path /.well-known/*
+	}
+	respond @dotfiles 404
+
 	# internal numbers stay inside. In a handle block: Caddy runs route and
 	# handle before a bare respond, so that would never be reached.
 	@metrics path /api/metrics /api/metrics/*
