@@ -178,8 +178,8 @@
     },
     {
       "path": "production/compose.yml",
-      "sha256": "31c5be06397eaf5dbfd12794817761eb9f39a65e29221630209801431c31f00d",
-      "bytes": 8803,
+      "sha256": "71c1b39c5daa7cdb7d8fb7c79f2a27602d7b35007b45909112801a352b1728c6",
+      "bytes": 8926,
       "category": "product-source-or-build-manifest"
     },
     {
