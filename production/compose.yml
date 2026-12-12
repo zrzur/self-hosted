@@ -142,6 +142,8 @@ services:
       VITE_DESIGNS_HOST: designs.zrzur.com
       # the developer documentation site: the app links to it and forwards /developers/docs there
       VITE_DOCS_URL: https://developers.zrzur.com
+      # the support page behind the heart button in the title bar (26.5)
+      VITE_SUPPORT_URL: https://zrzur.com/support
     security_opt:
       - no-new-privileges:true
     cap_drop:
