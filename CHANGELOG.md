@@ -6,6 +6,10 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+### Security
+
+- Caddy sends HSTS (`HSTS_MAX_AGE`, one year by default), `nosniff` and a referrer rule on every route, and never serves a dotfile such as `.env` or `.git` (`/.well-known/` stays). In production, the website and admin file servers hide dotfiles too.
+
 ### Added
 
 - A full self-hosting guide, [docs/self-hosting.md](docs/self-hosting.md): DNS, ports, captcha, email, updates, backups, security and troubleshooting.
