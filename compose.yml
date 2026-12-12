@@ -2,7 +2,7 @@ name: zrzur
 
 # Quick-start stack. The application images are public, built by the zrzur/backend and
 # zrzur/web CI (ghcr.io/zrzur/*). Pin versions with ZRZUR_BACKEND_TAG / ZRZUR_WEB_TAG
-# (default: stable, the latest release; for example ZRZUR_BACKEND_TAG=26.3.5).
+# (default: stable, the latest release; for example ZRZUR_BACKEND_TAG=26.4.0).
 # Every password and key comes from secrets.env, written by ./generate_config.sh.
 # For a real server use production/ instead. Data-plane only (no app images):
 #   docker compose -f compose.yml -f compose.local.yml up -d

@@ -83,7 +83,8 @@ services:
       ROCKET_ADDRESS: 0.0.0.0
       # sites that may call the API from a browser besides the built-in list:
       # the documentation site reads the API root for its "Base URLs" table
-      ZRZUR_CORS_ORIGINS: https://developers.zrzur.com
+      # hooks.zrzur.com: Zrzur Hooks sends and edits webhook messages from the browser
+      ZRZUR_CORS_ORIGINS: https://developers.zrzur.com,https://hooks.zrzur.com
 
   events:
     <<: *backend
@@ -92,6 +93,9 @@ services:
   autumn:
     <<: *backend
     image: ghcr.io/zrzur/autumn:${ZRZUR_BACKEND_TAG:?set ZRZUR_BACKEND_TAG}
+    environment:
+      # the same sites as the API (Zrzur Hooks uploads files placed in blocks)
+      ZRZUR_CORS_ORIGINS: https://developers.zrzur.com,https://hooks.zrzur.com
 
   january:
     <<: *backend
@@ -234,6 +238,7 @@ services:
       # built static sites: zrzur/website and the admin console (dist folders)
       - /opt/zrzur/website:/srv/website:ro
       - /opt/zrzur/admin:/srv/admin:ro
+      - /opt/zrzur/hooks:/srv/hooks:ro
     depends_on:
       - api
       - events

@@ -27,7 +27,9 @@ jobs:
         run: |
           range="HEAD~1..HEAD"
           if ! git rev-parse -q --verify "HEAD~1" >/dev/null; then range="HEAD"; fi
-          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then range="$BASE..HEAD"; fi
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then range="$BASE..HEAD"
+          # a new branch (all-zero BASE) or a replaced tip: scan the whole history, never only the last commit
+          elif [ -n "$BASE" ]; then range="HEAD"; fi
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 \
             git /repo --log-opts="$range" --redact --no-banner
 
@@ -75,6 +77,11 @@ jobs:
           printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='1x00000000000000000000AA'\n" > secrets.env
           printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='1x0000000000000000000000000000000AA'\n" >> secrets.env
           ./generate_config.sh localhost < /dev/null
+          # The test keys above are example values, which a release build of
+          # the API refuses (backend f70d08f). This run is on localhost, the
+          # one case where the backend accepts ZRZUR_ALLOW_EXAMPLE_SECRETS=local;
+          # it is ignored with production = true or a public API host.
+          printf "ZRZUR_ALLOW_EXAMPLE_SECRETS=local\n" >> secrets.env
           for f in Revolt.toml livekit.yml .env.web stoat.json; do test -s "$f"; done
           # names only, never values
           cut -d= -f1 secrets.env | sort
@@ -96,7 +103,8 @@ jobs:
         run: |
           set -eu
           api=https://localhost/api
-          email="ci-$RANDOM@example.com"; pass="Ci-$(openssl rand -hex 12)"
+          # example.com is on the backend's list of throwaway mail domains; example.org is not
+          email="ci-$RANDOM@example.org"; pass="Ci-$(openssl rand -hex 12)"
           code=$(curl -sk -o create.json -w '%{http_code}' -X POST "$api/auth/account/create" \
             -H 'content-type: application/json' \
             -d "{\"email\":\"$email\",\"password\":\"$pass\",\"captcha\":\"XXXX.DUMMY.TOKEN.XXXX\",\"birth_month\":\"2000-01\"}")

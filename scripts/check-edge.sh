@@ -92,6 +92,9 @@ quickstart)
   up /w/quickstart.caddy
   for p in /api/metrics /api/metrics/x /api/METRICS /api//metrics /api/./metrics; do expect 404 x "$p"; done
   expect 200 x /api/ok
+  # a path glued to a prefix is not that service: it must not reach the API as /metrics
+  for p in /apimetrics /autumnmetrics; do expect_upstream x "$p" "$p"; done
+  expect_upstream x /api/ok /ok
   expect_body "xff=$ip" ""
   expect_body "xff=$ip" "X-Forwarded-For: 6.6.6.6"
   ;;

@@ -97,7 +97,7 @@ Only templates and reviewed source. Keep the real server configuration, credenti
 ## Releases and changelog
 
 - What changed: [CHANGELOG.md](./CHANGELOG.md). Release notes: [GitHub Releases](https://github.com/zrzur/self-hosted/releases).
-- Zrzur products share one version in the form **YY.M.N**: the year (`26` is 2026), the release line within that year, and the release in that line. For example `26.3.3`. Pre-releases add `-beta.N`. Tags are `v` plus the version, such as `v26.3.3`.
+- Zrzur products share one version in the form **YY.M.N**: the year (`26` is 2026), the release line within that year, and the release in that line. For example `26.4.0`. Pre-releases add `-beta.N`. Tags are `v` plus the version, such as `v26.4.0`.
 - The current version is in [`RELEASE.json`](./RELEASE.json). [ZRZUR_RELEASE.md](./ZRZUR_RELEASE.md) lists the components of the release and its known limits.
 - `main` is the released version; `beta` is what comes next.
 
@@ -123,4 +123,4 @@ Zrzur is an independent chat platform based on the open-source Stoat software (f
 - Web app: https://app.zrzur.com
 - Developers: https://developers.zrzur.com
 - Official server: https://zrzur.cc/zrzur
-- Other repositories: [backend](https://github.com/zrzur/backend) · [web](https://github.com/zrzur/web) · [desktop](https://github.com/zrzur/desktop) · [mobile](https://github.com/zrzur/mobile) · [sdk-js](https://github.com/zrzur/sdk-js) · [website](https://github.com/zrzur/website)
+- Other repositories: [backend](https://github.com/zrzur/backend) · [web](https://github.com/zrzur/web) · [desktop](https://github.com/zrzur/desktop) · [mobile](https://github.com/zrzur/mobile) · [voice](https://github.com/zrzur/voice) · [sdk-js](https://github.com/zrzur/sdk-js) · [website](https://github.com/zrzur/website)

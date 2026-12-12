@@ -8,25 +8,41 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [26.5.0] - 2026-12-12
 
+### Added
+
+- Production: Zrzur Hooks is served at hooks.zrzur.com.
+- CI: a failed stack run shows the start of the API log; the local stack test uses the example-secrets allowance.
+
+### Changed
+
+- Settings for the 26.5.0 images. The API now needs its own keys for encryption at rest: `generate_config.sh` makes them once (`REVOLT__CRYPTO__INDEX_KEY`, `REVOLT__CRYPTO__PEPPER`, `ZRZUR_CRYPTO_SEAL_KEY` in `secrets.env`, the sealing key written into `Revolt.toml`'s `[crypto]`) and never replaces them; it refuses to run when only some are there. **Back up `secrets.env`**: without these keys nobody can sign in. On an existing install, run `./generate_config.sh --overwrite <domain>` once to add them. Several new features stay off until you turn them on in `Revolt.toml`; see the [backend's 26.5.0 notes](https://github.com/zrzur/backend/blob/main/CHANGELOG.md).
+- The README follows the layout of the other Zrzur repositories, and this changelog covers every release since 26.0.0.
+
 ### Security
 
 - Caddy sends HSTS (`HSTS_MAX_AGE`, one year by default), `nosniff` and a referrer rule on every route, and never serves a dotfile such as `.env` or `.git` (`/.well-known/` stays). In production, the website and admin file servers hide dotfiles too.
 
+## [26.4.0] - 2026-12-09
+
 ### Added
 
 - A full self-hosting guide, [docs/self-hosting.md](docs/self-hosting.md): DNS, ports, captcha, email, updates, backups, security and troubleshooting.
-- CI starts the whole stack from the public images and signs up, signs in, makes a server and sends a message, on every change. A failed run shows the start of the API log.
+- CI starts the whole stack from the public images and signs up, signs in, makes a server and sends a message, on every change.
 - `generate_config.sh` takes its answers from `ZRZUR_BEHIND_PROXY` and `ZRZUR_VIDEO`, so it runs without questions.
 
 ### Fixed
 
+- Link previews work in the quick start: the API reaches January inside the stack (`january = "http://january:14705"`), browsers keep the public `/january` path (`january_public`).
+- `livekit.yml`, which holds the LiveKit secret, is readable by its owner only.
 - The quick-start stack now starts with release images: `generate_config.sh` generates passwords for MongoDB, Valkey and RabbitMQ, which the server refuses to run without, and LiveKit gets the Valkey password.
 
 ### Changed
 
 - The application images on ghcr.io/zrzur are public. The stack uses the latest release (`stable`) by default.
-- Settings for the 26.5.0 images. The API now needs its own keys for encryption at rest: `generate_config.sh` makes them once (`REVOLT__CRYPTO__INDEX_KEY`, `REVOLT__CRYPTO__PEPPER`, `ZRZUR_CRYPTO_SEAL_KEY` in `secrets.env`, the sealing key written into `Revolt.toml`'s `[crypto]`) and never replaces them; it refuses to run when only some are there. **Back up `secrets.env`**: without these keys nobody can sign in. On an existing install, run `./generate_config.sh --overwrite <domain>` once to add them. Several new features stay off until you turn them on in `Revolt.toml`; see the [backend's 26.5.0 notes](https://github.com/zrzur/backend/blob/main/CHANGELOG.md).
-- The README follows the layout of the other Zrzur repositories, and this changelog covers every release since 26.0.0.
+
+### Security
+
+- Hardening of the quick-start web server and of the setup script, which now creates the files that hold secrets readable by their owner only.
 
 ## [26.3.3] - 2026-11-29
 
@@ -78,6 +94,8 @@ This repository holds the compose files and settings; the features themselves sh
 
 ### Fixed
 
+- Link previews work in the quick start: the API reaches January inside the stack (`january = "http://january:14705"`), browsers keep the public `/january` path (`january_public`).
+- `livekit.yml`, which holds the LiveKit secret, is readable by its owner only.
 - The media proxy reaches January at `/proxy` again.
 - The zrzur.com page policy allows Cloudflare Turnstile for the report form.
 - The website answers a real 404 status with the prerendered page in the address's language.
@@ -97,7 +115,8 @@ First Zrzur release, derived from [stoatchat/self-hosted](https://github.com/sto
 - Production stack for the official servers: open sign-up with optional hCaptcha keys, a generated media proxy key, `events.zrzur.com` for the gateway, and the admin console on localhost only.
 - Website caching: pages always checked, stable files for an hour, hashed files for a year.
 
-[Unreleased]: https://github.com/zrzur/self-hosted/compare/v26.3.3...HEAD
+[Unreleased]: https://github.com/zrzur/self-hosted/compare/v26.4.0...HEAD
+[26.4.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.4.0
 [26.3.3]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.3
 [26.3.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.0
 [26.1.0-beta.3]: https://github.com/zrzur/self-hosted/releases/tag/v26.1.0-beta.3
