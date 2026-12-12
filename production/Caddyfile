@@ -115,7 +115,10 @@ http://:8090 {
 	}
 	root * /srv/admin
 	try_files {path} /index.html
-	file_server
+	# never a dotfile (.git, .env) that a copy of a work tree left there
+	file_server {
+		hide .*
+	}
 }
 
 api.zrzur.com {
@@ -202,6 +205,13 @@ zrzur.com {
 	# Every page is prerendered, so an address with no file is a real 404:
 	# no fallback to the home page (that answered 200, a soft 404).
 	try_files {path} {path}.html {path}/index.html
+	# never a dotfile (.git, .env) that a copy of a work tree left there;
+	# /.well-known/ stays reachable
+	@dotfiles {
+		path_regexp dotfiles (^|/)\.
+		not path /.well-known/*
+	}
+	respond @dotfiles 404
 	file_server
 	# The prerendered "page not found" in the address's language, with status 404
 	handle_errors 404 {
