@@ -119,10 +119,15 @@ production)
   for p in /january/x /january/embed; do expect 404 api.zrzur.com "$p"; done
   for h in app beta discover designs events ws cdn; do expect 200 "$h.zrzur.com" /; done
   # zrzur.cc: the bare domain goes to the website, a code to its invite page,
-  # anything else is a 404; www.zrzur.cc answers (it gave Cloudflare a 525)
+  # app places (/server, /channel, /e) to the web app, anything else is a 404; www.zrzur.cc answers (it gave Cloudflare a 525)
   expect 302 zrzur.cc /
   expect 302 zrzur.cc /arab-gamers
   expect 302 zrzur.cc /p/abc
+  expect 302 zrzur.cc /server/x/events/y
+  expect 302 zrzur.cc /server/x/channel/y
+  expect 302 zrzur.cc /channel/x
+  expect 302 zrzur.cc /e/night-bcdfghjk
+  expect 302 zrzur.cc /e/join/abc
   expect 404 zrzur.cc /invite/abc
   expect 308 www.zrzur.cc /abc
   # HTTPS only and no type guessing on every public site that answers 200

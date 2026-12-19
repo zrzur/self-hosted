@@ -23,7 +23,7 @@
 
 ## What is this
 
-Everything needed to run your own [Zrzur](https://zrzur.com) instance with Docker Compose: the services of the [backend](https://github.com/zrzur/backend), the [web app](https://github.com/zrzur/web), storage, the reverse proxy and LiveKit for voice. The [desktop app](https://github.com/zrzur/desktop) can be pointed at your web address, and bots built with [sdk-js](https://github.com/zrzur/sdk-js) take your API address as an option.
+Everything needed to run your own [Zrzur](https://zrzur.com) instance with Docker Compose: the services of the [backend](https://github.com/zrzur/backend), the [web app](https://github.com/zrzur/web), storage, the reverse proxy and LiveKit for voice. The [desktop app](https://github.com/zrzur/native) can be pointed at your API address (`zrzur --api https://chat.example.com/api` or the `ZRZUR_API` variable), and bots built with [sdk-js](https://github.com/zrzur/sdk-js) take your API address as an option.
 
 ## Features
 
@@ -123,4 +123,4 @@ Zrzur is an independent chat platform based on the open-source Stoat software (f
 - Web app: https://app.zrzur.com
 - Developers: https://developers.zrzur.com
 - Official server: https://zrzur.cc/zrzur
-- Other repositories: [backend](https://github.com/zrzur/backend) · [web](https://github.com/zrzur/web) · [desktop](https://github.com/zrzur/desktop) · [mobile](https://github.com/zrzur/mobile) · [voice](https://github.com/zrzur/voice) · [sdk-js](https://github.com/zrzur/sdk-js) · [website](https://github.com/zrzur/website)
+- Other repositories: [backend](https://github.com/zrzur/backend) · [web](https://github.com/zrzur/web) · [desktop](https://github.com/zrzur/native) · [mobile](https://github.com/zrzur/mobile) · [voice](https://github.com/zrzur/voice) · [sdk-js](https://github.com/zrzur/sdk-js) · [website](https://github.com/zrzur/website)
