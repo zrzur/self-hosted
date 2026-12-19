@@ -6,6 +6,14 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+## [27.0.0] - 2026-12-19
+
+### Changed
+
+- Settings for the 27.0.0 images: the examples that pin a release name 27.0.0.
+- The desktop app is now the native Zrzur app (github.com/zrzur/native): the README and the self-hosting guide link to it and show how to point it at your server (`--api` or `ZRZUR_API`).
+- Production: zrzur.cc also forwards app places (`/server/...`, `/channel/...`, `/e/...`) to the web app, so every link Zrzur hands out can use the short domain; invites, `/b/` and `/p/` are unchanged. `scripts/check-edge.sh` checks the new rule.
+
 ## [26.5.0] - 2026-12-12
 
 ### Added
@@ -115,7 +123,9 @@ First Zrzur release, derived from [stoatchat/self-hosted](https://github.com/sto
 - Production stack for the official servers: open sign-up with optional hCaptcha keys, a generated media proxy key, `events.zrzur.com` for the gateway, and the admin console on localhost only.
 - Website caching: pages always checked, stable files for an hour, hashed files for a year.
 
-[Unreleased]: https://github.com/zrzur/self-hosted/compare/v26.4.0...HEAD
+[Unreleased]: https://github.com/zrzur/self-hosted/compare/v27.0.0...HEAD
+[27.0.0]: https://github.com/zrzur/self-hosted/releases/tag/v27.0.0
+[26.5.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.5.0
 [26.4.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.4.0
 [26.3.3]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.3
 [26.3.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.3.0

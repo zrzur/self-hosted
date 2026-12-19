@@ -254,6 +254,9 @@ zrzur.cc {
 	# a bot's add link: zrzur.cc/b/{bot id} (the Developer Portal's permissions ride along)
 	@bot path_regexp bot ^/b/([0-9A-Za-z]{26})/?$
 	redir @bot https://app.zrzur.com/bot/{re.bot.1}{?query} 302
+	# app places on the short domain: events, event links, servers, channels, messages
+	@place path_regexp place ^/(server|channel|e)/.+
+	redir @place https://app.zrzur.com{uri} 302
 	respond "Zrzur invite links use https://zrzur.cc/{code}" 404
 }
 

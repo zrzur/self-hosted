@@ -91,8 +91,8 @@ The first start takes a minute: MongoDB, Valkey and RabbitMQ start first, the se
 By default the images are the latest release (`stable`). To pin a release, add the tags to the `.env` file next to `compose.yml`, after running the script (it rewrites `.env` each run):
 
 ```bash
-echo "ZRZUR_BACKEND_TAG=26.4.0" >> .env
-echo "ZRZUR_WEB_TAG=26.4.0" >> .env
+echo "ZRZUR_BACKEND_TAG=27.0.0" >> .env
+echo "ZRZUR_WEB_TAG=27.0.0" >> .env
 ```
 
 ## 6. Check that it works
@@ -104,7 +104,7 @@ curl -fsS https://chat.example.com/.well-known/stoat
 
 Open `https://chat.example.com`, create an account and sign in. Without email settings, new accounts are ready at once (no confirmation mail). Set up [Email](#email) before you open sign-up to other people.
 
-The [desktop app](https://github.com/zrzur/desktop) can be pointed at your address, and bots built with [sdk-js](https://github.com/zrzur/sdk-js) take `https://chat.example.com/api` as their API address.
+The [desktop app](https://github.com/zrzur/native) can be pointed at your address (start it with `zrzur --api https://chat.example.com/api`, or set `ZRZUR_API`; the sign-in page then names your server), and bots built with [sdk-js](https://github.com/zrzur/sdk-js) take `https://chat.example.com/api` as their API address.
 
 ## Email
 
