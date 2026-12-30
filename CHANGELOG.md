@@ -6,6 +6,10 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+### Changed
+
+- The repository's front page is shorter and its README says what is where: documents are in `docs/`, how to contribute and the security policy in `.github/`. Nothing you run has moved.
+
 ## [27.0.0] - 2026-12-19
 
 ### Changed

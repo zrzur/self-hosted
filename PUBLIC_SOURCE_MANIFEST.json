@@ -9,6 +9,18 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": ".github/CONTRIBUTING.md",
+      "sha256": "74ade348625be324d78f4f781ebf12a610a8f825a273ab600197f86f1fb4a6a6",
+      "bytes": 2281,
+      "category": "reviewed-build-and-ci"
+    },
+    {
+      "path": ".github/SECURITY.md",
+      "sha256": "ee97da3e3a19cf20920e5b1eddda006b410641545d3545bffd9960dbc5eda82a",
+      "bytes": 1996,
+      "category": "reviewed-build-and-ci"
+    },
+    {
       "path": ".github/dependabot.yml",
       "sha256": "b370af8528ff767c7819f46924d103a43157fb7ac18da29a0fa4c709f4174a93",
       "bytes": 649,
@@ -22,8 +34,8 @@
     },
     {
       "path": ".github/workflows/source-check.yml",
-      "sha256": "88a646af969bccc4b341408668739ceae90c525ed19c94400e2991c0cc4553de",
-      "bytes": 963,
+      "sha256": "24064cd04c888acd20e4dcb113e7eec3889b6db427b6f0f335e226cbd8780f07",
+      "bytes": 968,
       "category": "reviewed-build-and-ci"
     },
     {
@@ -34,20 +46,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "40ec949f384aabb706be35ee8de159b1e62d22b26878744a2192b077a32faa15",
-      "bytes": 7237,
-      "category": "public-documentation"
-    },
-    {
-      "path": "CODE_OF_CONDUCT.md",
-      "sha256": "7e96e46b4b380023870b57578c9c6615b7068bc821923a6fff1bb51cbfa50ab2",
-      "bytes": 4955,
-      "category": "public-documentation"
-    },
-    {
-      "path": "CONTRIBUTING.md",
-      "sha256": "ea74efe678bdec135ea44c8944431a239aed5cbb5bab98f97069a748bf6636fa",
-      "bytes": 2238,
+      "sha256": "f4689eab5bbb392df7debd30f8ff0e2685f33204cf3309386945e3edb3dd2f41",
+      "bytes": 7437,
       "category": "public-documentation"
     },
     {
@@ -63,27 +63,15 @@
       "category": "license-and-attribution"
     },
     {
-      "path": "MODIFICATIONS.md",
-      "sha256": "3461353cac82d0c66a7e1a7730ce14ca0d87957145fa4a249659ab7407b4ea94",
-      "bytes": 749,
-      "category": "public-documentation"
-    },
-    {
       "path": "NOTICE",
-      "sha256": "60420359f53a21996cea60b2c7547bceb89a9e543804703a55cd63f0a64de6b5",
-      "bytes": 1033,
+      "sha256": "39129c65dcf2d6b73ad4808eba6869f069f62f0b10df3485306825f7773b7eb7",
+      "bytes": 1038,
       "category": "license-and-attribution"
     },
     {
-      "path": "PUBLICATION_POLICY.md",
-      "sha256": "574896cf57512020bf0cc7118a07319cfe33a8c22fba04c19eddd3be7ddee8d3",
-      "bytes": 1319,
-      "category": "public-documentation"
-    },
-    {
       "path": "README.md",
-      "sha256": "b3b36f2c1dd496e1c044fd4d4adf1935de53e3034ba7484250e8a8299faccea0",
-      "bytes": 7802,
+      "sha256": "9d25acf70ae853dfc9c2781a5b32ce5cfc581f72bcceb889f2dde357fd3da16f",
+      "bytes": 8495,
       "category": "public-documentation"
     },
     {
@@ -91,24 +79,6 @@
       "sha256": "fe5041cc35c6a5f133f953607e899a1855d26a0a84a87eef2ec0512c9e16d932",
       "bytes": 292,
       "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "SECURITY.md",
-      "sha256": "ee97da3e3a19cf20920e5b1eddda006b410641545d3545bffd9960dbc5eda82a",
-      "bytes": 1996,
-      "category": "public-documentation"
-    },
-    {
-      "path": "THIRD-PARTY-LICENSES.md",
-      "sha256": "d9c1a66d1e60b5c3e970fd1d1cb0df829216b831305a767b15f7c735d2f06162",
-      "bytes": 185,
-      "category": "license-and-attribution"
-    },
-    {
-      "path": "ZRZUR_RELEASE.md",
-      "sha256": "1dad03971f042ca26d92552c8bee60e50d2f48f595c7115da4aa7e9afb5a072a",
-      "bytes": 3638,
-      "category": "public-documentation"
     },
     {
       "path": "compose.local.yml",
@@ -123,9 +93,33 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "docs/MODIFICATIONS.md",
+      "sha256": "3461353cac82d0c66a7e1a7730ce14ca0d87957145fa4a249659ab7407b4ea94",
+      "bytes": 749,
+      "category": "public-documentation"
+    },
+    {
+      "path": "docs/PUBLICATION_POLICY.md",
+      "sha256": "574896cf57512020bf0cc7118a07319cfe33a8c22fba04c19eddd3be7ddee8d3",
+      "bytes": 1319,
+      "category": "public-documentation"
+    },
+    {
+      "path": "docs/THIRD-PARTY-LICENSES.md",
+      "sha256": "d9c1a66d1e60b5c3e970fd1d1cb0df829216b831305a767b15f7c735d2f06162",
+      "bytes": 185,
+      "category": "license-and-attribution"
+    },
+    {
+      "path": "docs/ZRZUR_RELEASE.md",
+      "sha256": "1dad03971f042ca26d92552c8bee60e50d2f48f595c7115da4aa7e9afb5a072a",
+      "bytes": 3638,
+      "category": "public-documentation"
+    },
+    {
       "path": "docs/self-hosting.md",
-      "sha256": "c7097da470d8f2a5f4a24399ad508c9f92ac34df09573aa4c0b24f42e6712c6e",
-      "bytes": 10858,
+      "sha256": "59a4f87d51df8688c557deb737497bf2f6112b2c49717c7fe03c927de3ca6167",
+      "bytes": 10866,
       "category": "public-documentation"
     },
     {
