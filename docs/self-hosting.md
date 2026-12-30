@@ -187,7 +187,7 @@ docker compose exec -T database mongorestore --archive --gzip --drop \
 - The Turnstile widget is your own, for your domain.
 - Email is set up before sign-up is open to the public, or `invite_only = true`.
 - The server's operating system and Docker get security updates.
-- Report security problems in Zrzur's code as described in [SECURITY.md](../SECURITY.md). Problems with your instance are yours to handle.
+- Report security problems in Zrzur's code as described in [SECURITY.md](../.github/SECURITY.md). Problems with your instance are yours to handle.
 
 ## Troubleshooting
 

@@ -79,37 +79,43 @@ docker compose -f compose.yml -f compose.local.yml up -d
 
 Run it again with `--overwrite` to replace the configuration: it keeps the keys in `secrets.env`, renames the old files to `*.old`, and refuses when `secrets.env` is missing, so stored files stay readable. Pin the image versions with `ZRZUR_BACKEND_TAG` and `ZRZUR_WEB_TAG`.
 
-## What is inside
+## What is where
 
-| Path | Role |
+| Folder or file | What it is |
 | --- | --- |
 | [`compose.yml`](./compose.yml) | The whole stack |
 | [`compose.local.yml`](./compose.local.yml) | The data services only |
 | [`Caddyfile`](./Caddyfile) | Reverse proxy |
 | [`generate_config.sh`](./generate_config.sh) | Creates the configuration and the keys |
 | [`secrets.env.example`](./secrets.env.example) | The names of the secrets, with no values |
-| [`docs/self-hosting.md`](./docs/self-hosting.md) | The full self-hosting guide |
-| [`migrations/`](./migrations) | Database migrations |
+| [`docs/`](./docs) | The [full self-hosting guide](./docs/self-hosting.md), licences, changes and releases |
+| [`migrations/`](./migrations) | Steps for updating an old database |
 | [`production/`](./production) | The stack of the official zrzur.com servers ([README](./production/README.md)) |
+| [`scripts/`](./scripts) | Checks of the proxy rules and of published files |
+| [`.github/`](./.github) | Checks that run on GitHub, how to contribute, and how to report a security problem |
+| [`RELEASE.json`](./RELEASE.json) | The version of this source |
+| [`PUBLIC_SOURCE_MANIFEST.json`](./PUBLIC_SOURCE_MANIFEST.json) | The list of reviewed files; `scripts/publication_guard.py` checks it |
+| [`CHANGELOG.md`](./CHANGELOG.md) | What changed in every version |
+| [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE) | The licence, and where the code comes from |
 
 ## What belongs in Git
 
-Only templates and reviewed source. Keep the real server configuration, credentials, databases, backups and logs outside the checkout. Do not run inherited upstream application images as a Zrzur server. More: [PUBLICATION_POLICY.md](./PUBLICATION_POLICY.md).
+Only templates and reviewed source. Keep the real server configuration, credentials, databases, backups and logs outside the checkout. Do not run inherited upstream application images as a Zrzur server. More: [PUBLICATION_POLICY.md](./docs/PUBLICATION_POLICY.md).
 
 ## Releases and changelog
 
 - What changed: [CHANGELOG.md](./CHANGELOG.md). Release notes: [GitHub Releases](https://github.com/zrzur/self-hosted/releases).
 - Zrzur products share one version in the form **YY.M.N**: the year (`26` is 2026), the release line within that year, and the release in that line. For example `26.4.0`. Pre-releases add `-beta.N`. Tags are `v` plus the version, such as `v26.4.0`.
-- The current version is in [`RELEASE.json`](./RELEASE.json). [ZRZUR_RELEASE.md](./ZRZUR_RELEASE.md) lists the components of the release and its known limits.
+- The current version is in [`RELEASE.json`](./RELEASE.json). [ZRZUR_RELEASE.md](./docs/ZRZUR_RELEASE.md) lists the components of the release and its known limits.
 - `main` is the released version; `beta` is what comes next.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) first. Open pull requests into `beta`, keep changes focused and keep the attribution. This project follows the [Code of Conduct](./CODE_OF_CONDUCT.md).
+Read [CONTRIBUTING.md](./.github/CONTRIBUTING.md) first. Open pull requests into `beta`, keep changes focused and keep the attribution. This project follows the [Code of Conduct](https://github.com/zrzur/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Security
 
-Do not open a public issue for a security problem. Follow [SECURITY.md](./SECURITY.md). Problems in an instance run by someone else go to whoever runs it.
+Do not open a public issue for a security problem. Follow [SECURITY.md](./.github/SECURITY.md). Problems in an instance run by someone else go to whoever runs it.
 
 ## License
 
@@ -117,7 +123,7 @@ Zrzur is an independent chat platform based on the open-source Stoat software (f
 
 - Licence: AGPL-3.0-only, see [LICENSE](./LICENSE).
 - Upstream: [stoatchat/self-hosted](https://github.com/stoatchat/self-hosted).
-- Notices and changes: [NOTICE](./NOTICE), [MODIFICATIONS.md](./MODIFICATIONS.md), [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
+- Notices and changes: [NOTICE](./NOTICE), [MODIFICATIONS.md](./docs/MODIFICATIONS.md), [THIRD-PARTY-LICENSES.md](./docs/THIRD-PARTY-LICENSES.md).
 
 ## Links
 
