@@ -324,6 +324,7 @@ if [ "$REVOLT__PUSHD__VAPID__PRIVATE_KEY" = "" ]; then
         exit 1
     fi
     echo "Generating Pushd VAPID secrets..."
+    private_file vapid_private.pem
     openssl ecparam -name prime256v1 -genkey -noout -out vapid_private.pem
     REVOLT__PUSHD__VAPID__PRIVATE_KEY=$(base64 -i vapid_private.pem | tr -d '\n' | tr -d '=')
     REVOLT__PUSHD__VAPID__PUBLIC_KEY=$(openssl ec -in vapid_private.pem -outform DER|tail --bytes 65|base64|tr '/+' '_-'|tr -d '\n'|tr -d '=')

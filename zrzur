@@ -90,6 +90,17 @@ env_set() {
 }
 env_unset() { [ -f .env ] || return 0; { grep -v "^$1=" .env || true; } > .env.new; mv .env.new .env; }
 
+# Replace the lines of secrets.env whose key starts with $1 by the lines on
+# stdin. The new copy is private from its first byte and never left behind.
+set_secrets() (
+    umask 077
+    [ -f secrets.env ] || cp secrets.env.example secrets.env || exit 1
+    trap 'rm -f secrets.env.new' EXIT
+    trap 'exit 130' HUP INT TERM
+    rm -f secrets.env.new
+    { grep -v "^$1" secrets.env || true; } > secrets.env.new && cat >> secrets.env.new && mv secrets.env.new secrets.env
+)
+
 here() { pwd -W 2>/dev/null || pwd; } # C:/... in Git Bash
 is_linux() { [ "$(uname -s)" = Linux ]; }
 installed() { [ -f Revolt.toml ] && [ -f secrets.env ]; }
@@ -434,10 +445,8 @@ ask_captcha() {
         "How to get them: docs/self-hosting.md, or try --local first, which needs none."
     case "$site$secret" in *[!A-Za-z0-9._-]*) die "these do not look like Turnstile keys (letters, digits, - and _ only)." ;; esac
     case "$secret" in 1x0000*|2x0000*|3x0000*) die "this is Cloudflare's public test key, which lets everybody through." "Use the secret key of your own widget." ;; esac
-    [ -f secrets.env ] || (umask 077; cp secrets.env.example secrets.env)
-    { grep -v "^REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_" secrets.env || true; } > secrets.env.new
-    printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='%s'\nREVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='%s'\n" "$site" "$secret" >> secrets.env.new
-    cat secrets.env.new > secrets.env; rm -f secrets.env.new
+    printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='%s'\nREVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='%s'\n" "$site" "$secret" \
+        | set_secrets REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_ || die "secrets.env could not be written."
 }
 
 cmd_install() {
@@ -513,14 +522,16 @@ cmd_install() {
         fi
         say "A code for each friend: ./zrzur invite"
     fi
+    warn_open_signup
     say "Back up: ./zrzur backup     Everything else: ./zrzur help"
     say ""
     wait_for_owner
 }
 
 configure() { # mode name behind-proxy port
-    local want=$1 name=$2 behind=$3 port=$4 args old fresh=1
-    installed && fresh=0
+    local want=$1 name=$2 behind=$3 port=$4 args old before choice
+    # read now: the configuration is written again below
+    before=$(env_get ZRZUR_MODE); choice=$(signup_choice)
     name=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | sed -e 's#^https*://##' -e 's#/.*##')
     case "$want" in
         local) name=localhost ;;
@@ -607,9 +618,15 @@ configure() { # mode name behind-proxy port
     fi
     [ -z "${COMPOSE_PROJECT_NAME:-}" ] || env_set COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME"
     ok "every password and key was made for this server and is in secrets.env"
-    if [ "$fresh" -eq 1 ] && [ "$want" != local ]; then
-        set_signup closed
-        ok "only people with a code from you can create an account (./zrzur signup open changes that)"
+    # Open on this computer only was no decision about the internet
+    if [ "$want" != local ]; then
+        if [ -z "$choice" ] || [ "$before" = local ]; then choice=true; fi
+        if [ "$choice" = true ]; then
+            set_signup closed
+            ok "only people with a code from you can create an account (./zrzur signup open changes that)"
+        else
+            set_signup open
+        fi
     fi
 }
 
@@ -619,7 +636,9 @@ repair() {
         die "the configuration could not be repaired."
     fi
     rm -f .zrzur-install.log
-    chmod 600 secrets.env livekit.yml Revolt.toml 2>/dev/null
+    chmod 600 secrets.env livekit.yml 2>/dev/null
+    # the services do not run as root and read this one through the mount
+    chmod a+r Revolt.toml
     # the published voice ports must be the ones LiveKit uses
     local tcp udp from to
     tcp=$(sed -n 's/^ *tcp_port: *//p' livekit.yml); udp=$(sed -n '/^rtc:/,/^[a-z]*:$/s/^ *udp_port: *//p' livekit.yml | head -n 1)
@@ -708,6 +727,9 @@ cmd_doctor() {
     if [ -z "$v" ]; then note "there is no backup yet: ./zrzur backup"
     elif [ -n "$(find "$v" -mtime +7 2>/dev/null)" ]; then note "the last backup is older than a week: ./zrzur backup"
     else ok "last backup: $v"; fi
+    if [ "$(mode)" != local ]; then
+        if signup_closed; then ok "sign-up needs a code from you"; else note "sign-up is OPEN to everybody who finds the address: ./zrzur signup closed"; fi
+    fi
     [ -n "$(env_get ZRZUR_OWNER)" ] || note "no owner was set with ./zrzur owner"
 
     say ""
@@ -770,19 +792,32 @@ cmd_relay() {
     bring_up && docker compose restart livekit >/dev/null 2>&1 && wait_until_up || return 1
     if [ "$1" = on ]; then say "The relay is on. Open UDP 3478 in the firewall."; else say "The relay is off."; fi
 }
-signup_closed() { grep -q "^REVOLT__API__REGISTRATION__INVITE_ONLY='true'" secrets.env; }
+# What the operator chose: true (closed), false (open) or nothing at all.
+# secrets.env wins over Revolt.toml, as in the server itself.
+signup_choice() {
+    local v
+    v=$(sed -n "s/^REVOLT__API__REGISTRATION__INVITE_ONLY=['\"]*\([a-z]*\).*/\1/p" secrets.env 2>/dev/null | tail -n 1)
+    [ -n "$v" ] || v=$(sed -n 's/^ *invite_only *= *\([a-z]*\).*/\1/p' Revolt.toml 2>/dev/null | tail -n 1)
+    echo "$v"
+}
+signup_closed() { [ "$(signup_choice)" = true ]; }
 set_signup() { # open|closed
     local value=false
     [ "$1" = closed ] && value=true
-    { grep -v '^REVOLT__API__REGISTRATION__INVITE_ONLY=' secrets.env || true; } > secrets.env.new
-    printf "REVOLT__API__REGISTRATION__INVITE_ONLY='%s'\n" "$value" >> secrets.env.new
-    cat secrets.env.new > secrets.env; rm -f secrets.env.new
+    printf "REVOLT__API__REGISTRATION__INVITE_ONLY='%s'\n" "$value" | set_secrets REVOLT__API__REGISTRATION__INVITE_ONLY= \
+        || die "secrets.env could not be written."
+}
+warn_open_signup() { # every way that ends with a server others can reach
+    [ "$(mode)" != local ] && ! signup_closed || return 0
+    say ""
+    say "WARNING: sign-up is OPEN. Everybody who finds $(address) can create an account."
+    say "         To let in only people with a code from you: ./zrzur signup closed"
 }
 cmd_signup() {
     need_install; need_docker
     case "${1:-}" in open|closed) set_signup "$1" ;; *) die "say open or closed." ;; esac
     bring_up && wait_until_up || return 1
-    if [ "$1" = closed ]; then say "Sign-up is closed. A code for one new account: ./zrzur invite"; else say "Sign-up is open to everybody who has the address."; fi
+    if [ "$1" = closed ]; then say "Sign-up is closed. A code for one new account: ./zrzur invite"; elif [ "$(mode)" = local ]; then say "Sign-up is open."; else warn_open_signup; fi
 }
 new_code() {
     local code
@@ -865,9 +900,11 @@ restore() { # file, version to pin (may be empty)
     storage=$(env_get ZRZUR_STORAGE)
     if [ -n "$(docker compose ps -aq 2>/dev/null)" ]; then docker compose down >/dev/null 2>&1; fi
     for f in secrets.env Revolt.toml livekit.yml .env .env.web stoat.json compose.generated.yml compose.override.yml; do
-        [ -f "$b/config/$f" ] && (umask 077; cat "$b/config/$f" > "$f")
+        [ -f "$b/config/$f" ] || continue
+        rm -f "$f"; (umask 077; cat "$b/config/$f" > "$f")
     done
-    chmod 600 secrets.env livekit.yml 2>/dev/null
+    # the services do not run as root and read these through the mount
+    chmod a+r Revolt.toml stoat.json .env.web 2>/dev/null
     [ -z "$project" ] || env_set COMPOSE_PROJECT_NAME "$project"
     if [ -n "$(env_get ZRZUR_MODE)" ]; then
         if [ -z "$storage" ]; then if is_linux; then storage=folder; else storage=volumes; fi; fi
@@ -911,6 +948,7 @@ cmd_restore() {
     fi
     restore "$file" "" || exit 1
     say "Restored. Open $(address)"
+    warn_open_signup
 }
 
 # ----- update -----
@@ -959,6 +997,7 @@ after_pull() {
     fi
     rm -f "$log"
     if bring_up && wait_until_up; then
+        warn_open_signup
         say "Version $(api_version) runs. If something is wrong with it: ./zrzur rollback"
     else
         die "the new version does not answer." "Back to the one before, with its data: ./zrzur rollback"
@@ -1028,5 +1067,7 @@ main() {
     esac
 }
 
+# scripts/test-zrzur.sh loads the functions without running a command
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 # read completely before it runs: "update" replaces this file
 main "$@"; exit $?
