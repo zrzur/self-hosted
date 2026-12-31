@@ -13,6 +13,7 @@ SERVICES_WITH_DATA="database:/data/db redis:/data rabbit:/var/lib/rabbitmq minio
 ASSUME_YES=0
 PROBLEMS=0
 
+temp_log() { (umask 077; : > ".zrzur-$$.log"); echo ".zrzur-$$.log"; }
 say()  { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
 ok()   { printf '  ok       %s\n' "$*"; }
@@ -291,7 +292,7 @@ why_not_up() {
 }
 
 bring_up() {
-    local log; log=$(mktemp)
+    local log; log=$(temp_log)
     say "Getting the images (about 1.5 GB the first time) and starting. This can take some minutes."
     if ! docker compose up -d --remove-orphans > "$log" 2>&1; then
         printf '\nZrzur did not start.\n' >&2
@@ -321,7 +322,7 @@ wait_until_up() {
     local i
     printf 'Waiting until it answers '
     for _ in $(seq 100); do
-        if [ -n "$(api_version)" ] && probe / -o /dev/null; then say " it does."; return 0; fi
+        if [ -n "$(api_version)" ] && probe / >/dev/null; then say " it does."; return 0; fi
         printf '.'
         sleep 3
     done
@@ -331,7 +332,7 @@ wait_until_up() {
     return 1
 }
 
-certificate_ok() { curl -fsS --max-time 8 --resolve "$(domain_name):443:127.0.0.1" "$(address)/api/" -o /dev/null 2>/dev/null; }
+certificate_ok() { curl -fsS --max-time 8 --resolve "$(domain_name):443:127.0.0.1" "$(address)/api/" >/dev/null 2>&1; }
 
 # ----- database -----
 
@@ -347,7 +348,8 @@ wait_for_database() {
     done
     return 1
 }
-first_account() { mongo 'const u=db.users.find({bot:null},{username:1}).sort({_id:1}).limit(1).toArray()[0]; if(u) print(u._id+" "+u.username)'; }
+# The oldest account that finished signing up; accounts of the system have no login
+first_account() { mongo 'const a=db.accounts.find({},{_id:1}).sort({_id:1}).toArray().map(x=>x._id); const u=db.users.find({_id:{$in:a}},{username:1}).sort({_id:1}).limit(1).toArray()[0]; if(u) print(u._id+" "+u.username)'; }
 has_two_factor() { [ "$(mongo "const a=db.accounts.findOne({_id:'$1'}); print(a && a.mfa && a.mfa.totp_token && a.mfa.totp_token.status=='Enabled' ? 1 : 0)")" = 1 ]; }
 is_owner() { [ "$(mongo "const g=db.platform_staff.findOne({_id:'$1'}); print(g && !g.disabled && (g.roles||[]).some(r=>/^owner\$/i.test(r)) ? 1 : 0)")" = 1 ]; }
 
@@ -439,7 +441,7 @@ ask_captcha() {
 }
 
 cmd_install() {
-    local want="" name="" behind=0 port="" answer
+    local want="" name="" behind=0 port="" answer code
     while [ $# -gt 0 ]; do
         case "$1" in
             --local) want=local ;;
@@ -505,13 +507,20 @@ cmd_install() {
         domain|proxy)
             say "Voice needs TCP $(env_get ZRZUR_VOICE_TCP_PORT) and UDP $(env_get ZRZUR_VOICE_UDP_PORTS) open in the firewall of your provider or router." ;;
     esac
+    if signup_closed; then
+        if [ -z "$(first_account)" ]; then
+            code=$(new_code) && say "Your own code for the first account: $code"
+        fi
+        say "A code for each friend: ./zrzur invite"
+    fi
     say "Back up: ./zrzur backup     Everything else: ./zrzur help"
     say ""
     wait_for_owner
 }
 
 configure() { # mode name behind-proxy port
-    local want=$1 name=$2 behind=$3 port=$4 args old
+    local want=$1 name=$2 behind=$3 port=$4 args old fresh=1
+    installed && fresh=0
     name=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | sed -e 's#^https*://##' -e 's#/.*##')
     case "$want" in
         local) name=localhost ;;
@@ -579,14 +588,16 @@ configure() { # mode name behind-proxy port
     fi
 
     step "Keys and configuration"
+    [ -z "${ZRZUR_SUBNET:-}" ] || env_set ZRZUR_SUBNET "$ZRZUR_SUBNET"
     args=""
     [ -f Revolt.toml ] && args=--overwrite   # empty: no argument at all
     if ! ZRZUR_MODE=$want ZRZUR_VIDEO=y ZRZUR_HTTP_PORT=$http ZRZUR_VOICE_TCP_PORT=$tcp ZRZUR_VOICE_UDP_PORTS=$udp \
-        ZRZUR_VOICE_IP=$ip ZRZUR_RELAY=$(env_get ZRZUR_RELAY) bash ./generate_config.sh ${args:+"$args"} "$name" > .install.log 2>&1 < /dev/null; then
-        tail -n 5 .install.log >&2; rm -f .install.log
+        ZRZUR_VOICE_IP=$ip ZRZUR_RELAY=$(env_get ZRZUR_RELAY) \
+        ZRZUR_SUBNET=$(env_get ZRZUR_SUBNET) bash ./generate_config.sh ${args:+"$args"} "$name" > .zrzur-install.log 2>&1 < /dev/null; then
+        tail -n 5 .zrzur-install.log >&2; rm -f .zrzur-install.log
         die "the configuration could not be written."
     fi
-    rm -f .install.log
+    rm -f .zrzur-install.log
     env_set ZRZUR_MODE "$want"
     env_set ZRZUR_VOICE_IP "$ip"
     [ -n "$(env_get ZRZUR_SIZE)" ] || env_set ZRZUR_SIZE small
@@ -596,14 +607,18 @@ configure() { # mode name behind-proxy port
     fi
     [ -z "${COMPOSE_PROJECT_NAME:-}" ] || env_set COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME"
     ok "every password and key was made for this server and is in secrets.env"
+    if [ "$fresh" -eq 1 ] && [ "$want" != local ]; then
+        set_signup closed
+        ok "only people with a code from you can create an account (./zrzur signup open changes that)"
+    fi
 }
 
 repair() {
-    if ! bash ./generate_config.sh --repair "$(domain_name)" > .install.log 2>&1 < /dev/null; then
-        tail -n 5 .install.log >&2; rm -f .install.log
+    if ! bash ./generate_config.sh --repair "$(domain_name)" > .zrzur-install.log 2>&1 < /dev/null; then
+        tail -n 5 .zrzur-install.log >&2; rm -f .zrzur-install.log
         die "the configuration could not be repaired."
     fi
-    rm -f .install.log
+    rm -f .zrzur-install.log
     chmod 600 secrets.env livekit.yml Revolt.toml 2>/dev/null
     # the published voice ports must be the ones LiveKit uses
     local tcp udp from to
@@ -657,10 +672,11 @@ cmd_doctor() {
     [ -n "$(docker compose ps -aq 2>/dev/null)" ] || { bad "nothing is started"; hint "./zrzur start"; }
     v=$(api_version)
     if [ -n "$v" ]; then ok "the API answers (version $v)"; else bad "the API does not answer"; hint "./zrzur logs api"; fi
-    if probe / -o /dev/null; then ok "the app answers"; else bad "the app does not answer"; hint "./zrzur logs web"; fi
+    if probe / >/dev/null; then ok "the app answers"; else bad "the app does not answer"; hint "./zrzur logs web"; fi
     # behind the proxy: a 502 means that the service itself is down
     case "$(http_code /autumn/)" in 000|50?) bad "the file service does not answer"; hint "./zrzur logs autumn" ;; *) ok "the file service answers" ;; esac
-    case "$(http_code /ws)" in 000|50?) bad "live events do not answer: messages appear only after a reload"; hint "./zrzur logs events" ;; *) ok "live events answer" ;; esac
+    if [ "$(http_code /ws --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: enJ6dXItZG9jdG9yLWFzaw==')" = 101 ]; then ok "live events answer"
+    else bad "live events do not answer: messages appear only after a reload"; hint "./zrzur logs events"; fi
     case "$(http_code /livekit/)" in 000|50?) bad "the voice server does not answer"; hint "./zrzur logs livekit" ;; *) ok "the voice server answers" ;; esac
 
     step "Network"
@@ -671,7 +687,7 @@ cmd_doctor() {
                 hint "Ports 80 and 443 must be reachable from the internet. Caddy's reason: ./zrzur logs caddy"; fi ;;
         proxy)
             check_dns "$name"
-            if curl -fsS --max-time 8 "https://$name/api/" -o /dev/null 2>/dev/null; then ok "https://$name answers through your proxy"
+            if curl -fsS --max-time 8 "https://$name/api/" >/dev/null 2>&1; then ok "https://$name answers through your proxy"
             else bad "https://$name does not answer through your proxy"; hint "docs/self-hosting.md, \"Behind another reverse proxy\""; fi ;;
         network) ok "for your own network only, as $name" ;;
         local) ok "for this computer only" ;;
@@ -698,13 +714,17 @@ cmd_doctor() {
     if [ "$PROBLEMS" -eq 0 ]; then say "No problems found."; else say "$PROBLEMS problem(s) found."; return 1; fi
 }
 
+# The status code; more curl options may follow the path. A WebSocket stays
+# open, so its answer is read from the headers and the time limit is short.
 http_code() {
-    local name code; name=$(domain_name)
+    local path=$1 name code limit=8; shift; name=$(domain_name)
+    [ $# -gt 0 ] && limit=3
     case "$(mode)" in
-        local) code=$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' "$(address)$1") ;;
-        proxy) code=$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' -H "Host: $name" "http://$(docker compose port caddy 80 2>/dev/null)$1") ;;
-        *)     code=$(curl -sk --max-time 8 -o /dev/null -w '%{http_code}' --resolve "$name:443:127.0.0.1" "https://$name$1") ;;
-    esac
+        local) code=$(curl -si --max-time $limit "$@" "$(address)$path") ;;
+        proxy) code=$(curl -si --max-time $limit "$@" -H "Host: $name" "http://$(docker compose port caddy 80 2>/dev/null)$path") ;;
+        *)     code=$(curl -ski --max-time $limit --resolve "$name:443:127.0.0.1" "$@" "https://$name$path") ;;
+    esac 2>/dev/null
+    code=$(printf '%s\n' "$code" | tr -d '\0' | sed -n '1s/^HTTP[^ ]* \([0-9]*\).*/\1/p')
     echo "${code:-000}"
 }
 
@@ -750,23 +770,31 @@ cmd_relay() {
     bring_up && docker compose restart livekit >/dev/null 2>&1 && wait_until_up || return 1
     if [ "$1" = on ]; then say "The relay is on. Open UDP 3478 in the firewall."; else say "The relay is off."; fi
 }
-cmd_signup() {
-    need_install; need_docker
-    local value
-    case "${1:-}" in open) value=false ;; closed) value=true ;; *) die "say open or closed." ;; esac
+signup_closed() { grep -q "^REVOLT__API__REGISTRATION__INVITE_ONLY='true'" secrets.env; }
+set_signup() { # open|closed
+    local value=false
+    [ "$1" = closed ] && value=true
     { grep -v '^REVOLT__API__REGISTRATION__INVITE_ONLY=' secrets.env || true; } > secrets.env.new
     printf "REVOLT__API__REGISTRATION__INVITE_ONLY='%s'\n" "$value" >> secrets.env.new
     cat secrets.env.new > secrets.env; rm -f secrets.env.new
+}
+cmd_signup() {
+    need_install; need_docker
+    case "${1:-}" in open|closed) set_signup "$1" ;; *) die "say open or closed." ;; esac
     bring_up && wait_until_up || return 1
     if [ "$1" = closed ]; then say "Sign-up is closed. A code for one new account: ./zrzur invite"; else say "Sign-up is open to everybody who has the address."; fi
+}
+new_code() {
+    local code
+    code=$(head -c 256 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Za-km-z2-9' | head -c 12)
+    [ "$(mongo "print(db.account_invites.insertOne({_id:'$code'}).acknowledged ? 1 : 0)")" = 1 ] && echo "$code"
 }
 cmd_invite() {
     need_install; need_docker
     local code
-    code=$(head -c 256 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Za-km-z2-9' | head -c 12)
-    [ "$(mongo "print(db.account_invites.insertOne({_id:'$code'}).acknowledged ? 1 : 0)")" = 1 ] || die "the database did not take the code." "See: ./zrzur doctor"
+    code=$(new_code) || die "the database did not take the code." "See: ./zrzur doctor"
     say "Code for one new account: $code"
-    grep -q "^REVOLT__API__REGISTRATION__INVITE_ONLY='true'" secrets.env || say "(Sign-up is open at the moment, so nobody needs a code. ./zrzur signup closed changes that.)"
+    signup_closed || say "(Sign-up is open at the moment, so nobody needs a code. ./zrzur signup closed changes that.)"
 }
 
 # ----- backup and restore -----
@@ -848,7 +876,7 @@ restore() { # file, version to pin (may be empty)
     if [ -n "$pin" ]; then env_set ZRZUR_BACKEND_TAG "$pin"; env_set ZRZUR_WEB_TAG "${3:-$pin}"; fi
     refresh_files
 
-    local log; log=$(mktemp)
+    local log; log=$(temp_log)
     docker compose create database redis rabbit minio > "$log" 2>&1 || { explain "$log"; rm -f "$log"; die "the containers could not be made; the backup file is untouched."; }
     rm -f "$log"
     wipe_data || die "the old data could not be removed; the backup file is untouched."
@@ -921,7 +949,7 @@ after_pull() {
     step "New version"
     repair
     refresh_files
-    log=$(mktemp)
+    log=$(temp_log)
     if ! docker compose pull > "$log" 2>&1; then
         explain "$log"; rm -f "$log"
         if [ -n "$want" ]; then

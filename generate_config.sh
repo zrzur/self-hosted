@@ -475,6 +475,39 @@ if [ "$MODE" = "local" ] || [ "$MODE" = "network" ]; then
     echo "signups_per_source_per_day = 100" >> Revolt.toml
 fi
 
+# What is finished is on, as on zrzur.com. Off stay: plugins, voice clips and
+# recorded rooms (not finished), the picture filter (its model is not published)
+# and the shop. Set any of these to false to switch it off.
+cat >> Revolt.toml <<'EOF'
+
+[features]
+webhooks_enabled = true
+message_forwarding_enabled = true
+polls_enabled = true
+server_events_enabled = true
+join_by_link_enabled = true
+bot_dms_enabled = true
+voice_weak_network_enabled = true
+gateway_compression_enabled = true
+
+[features.e2ee]
+enabled = true
+calls = true
+
+[features.saved_reminders]
+enabled = true
+
+[features.rich_presence]
+enabled = true
+
+[features.dm_spam]
+enabled = true
+
+[features.community]
+effects_enabled = true
+frames_enabled = true
+EOF
+
 # Video config
 # We'll enable 1080p video by default, that should be high enough for most users.
 if [[ -n "$VIDEO_ENABLED" ]]; then
