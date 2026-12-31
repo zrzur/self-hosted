@@ -33,6 +33,8 @@ main() {
         echo "Getting Zrzur into $dir"
         git clone --quiet --branch "$ref" "$from" "$dir"
     fi
+    # other accounts on this machine have no business in here
+    chmod 700 "$dir" 2>/dev/null || true
     cd "$dir"
     # in "curl ... | bash" the keyboard is not stdin
     if [ ! -t 0 ] && (exec < /dev/tty) 2>/dev/null; then

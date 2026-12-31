@@ -781,6 +781,7 @@ cmd_relay() {
     need_install; need_docker; managed
     local new
     case "${1:-}" in on|off) ;; *) die "say on or off." ;; esac
+    [ "$(mode)" != local ] || die "only this computer reaches this server, so a relay has nothing to do."
     # only the turn section of livekit.yml changes
     new=$(awk -v on="$1" '
         /^turn:/ { print; if (on == "on") { print "  enabled: true"; print "  udp_port: 3478" } else print "  enabled: false"; skip=1; next }

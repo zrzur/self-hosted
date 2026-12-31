@@ -1,110 +1,100 @@
 # Self-hosting guide
 
-This guide takes you from an empty server to your own running Zrzur, with sign-up, messages, files, voice and the web app. Every step here is also run by this repository's CI (the `stack` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) on every change, from the same public images you will use.
+From an empty machine to your own running Zrzur. The short version is one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zrzur/self-hosted/main/install.sh | bash
+```
+
+It puts this repository into `~/zrzur` and runs `./zrzur install` there. You can also do both yourself:
+
+```bash
+git clone https://github.com/zrzur/self-hosted.git ~/zrzur
+cd ~/zrzur
+./zrzur install
+```
 
 - [What you need](#what-you-need)
-- [1. Point your domain at the server](#1-point-your-domain-at-the-server)
-- [2. Open the ports](#2-open-the-ports)
-- [3. Create a captcha (Cloudflare Turnstile)](#3-create-a-captcha-cloudflare-turnstile)
-- [4. Generate the configuration](#4-generate-the-configuration)
-- [5. Start Zrzur](#5-start-zrzur)
-- [6. Check that it works](#6-check-that-it-works)
+- [Only this computer](#only-this-computer)
+- [On the internet, with a domain](#on-the-internet-with-a-domain)
+- [On your own network](#on-your-own-network)
+- [The owner, and who can sign up](#the-owner-and-who-can-sign-up)
 - [Email](#email)
 - [Optional settings](#optional-settings)
 - [Behind another reverse proxy](#behind-another-reverse-proxy)
+- [Voice and the relay](#voice-and-the-relay)
 - [Updating](#updating)
 - [Backups and restore](#backups-and-restore)
+- [An installation made with generate_config.sh](#an-installation-made-with-generate_configsh)
+- [Without ./zrzur](#without-zrzur)
 - [Security checklist](#security-checklist)
 - [Troubleshooting](#troubleshooting)
 
 ## What you need
 
-- A Linux server with Docker Engine and the Docker Compose plugin (`docker compose version` prints 2.x or newer), Git, Bash and OpenSSL.
-- At least 2 CPU cores, 4 GB of memory and 20 GB of disk. Files people upload need more disk over time.
-- A domain name, for example `chat.example.com`.
-- A free Cloudflare account for the sign-up captcha (Turnstile). Your domain does not need to be on Cloudflare.
+- Linux with [Docker Engine](https://docs.docker.com/engine/install/) and the Compose plugin 2.24.4 or newer, or Windows and macOS with [Docker Desktop](https://docs.docker.com/desktop/). On Windows, run the commands in Git Bash or in WSL.
+- Git, curl and OpenSSL. Most systems have them.
+- An x86-64 processor (Intel or AMD) with AVX, 1 GB of memory at least and 2 GB to be comfortable, and 10 GB of disk plus the files people upload. More in [requirements.md](./requirements.md).
+- For friends on the internet: a domain name, and a free Cloudflare account for the sign-up captcha.
 
-The images are public: `ghcr.io/zrzur/api`, `events`, `autumn`, `january`, `gifbox`, `crond`, `pushd`, `voice-ingress` and `web`. They are built by the CI of [zrzur/backend](https://github.com/zrzur/backend) and [zrzur/web](https://github.com/zrzur/web) from the public source, and nothing private is in them.
+`./zrzur install` checks all of this first and says what is missing.
 
-## 1. Point your domain at the server
+## Only this computer
 
-Create a DNS `A` record (and `AAAA` for IPv6) for your domain with the server's public address. Caddy, the built-in reverse proxy, gets the TLS certificate from Let's Encrypt by itself once the name resolves to the server.
+Answer **1**, or run `./zrzur install --local`. No domain, no captcha, no certificate. It takes free ports by itself and prints the address, for example `http://localhost:8080`. Nobody else can reach it, voice included. Good for trying Zrzur, and you can move the same server to a domain later with `./zrzur install --domain chat.example.com`: accounts, messages and files stay.
 
-## 2. Open the ports
+## On the internet, with a domain
+
+**1. The domain.** Where you bought it, add a DNS record: type `A`, the name (for example `chat`), the public address of your server. With IPv6, add an `AAAA` record too.
+
+**2. The ports.** Open them in the firewall of your provider, and forward them if the machine is behind a router at home:
 
 | Port | Protocol | Used for |
 | --- | --- | --- |
-| 80 | TCP | HTTP, certificate checks and the redirect to HTTPS |
-| 443 | TCP | The app, the API, the WebSocket and files |
-| 7881 | TCP | Voice and video (LiveKit, fallback over TCP) |
-| 50000–50100 | UDP | Voice and video (LiveKit media) |
+| 80 | TCP | The certificate, and the redirect to HTTPS |
+| 443 | TCP | The app, the API, live events and files |
+| 7881 | TCP | Voice and video, when UDP does not get through |
+| 7882 | UDP | Voice and video |
+| 3478 | UDP | Only with the [relay](#voice-and-the-relay) |
 
-The databases (MongoDB, Valkey, RabbitMQ, MinIO) publish no ports. They are reachable only on the internal Docker network.
+The databases have no ports outside Docker. Docker opens its ports past `ufw`, so `ufw` neither blocks nor needs them; the firewall that matters is the one of your provider or router.
 
-## 3. Create a captcha (Cloudflare Turnstile)
+**3. The captcha.** On a public address Zrzur does not start without one. It is free, and your domain does not have to be at Cloudflare:
 
-Zrzur protects sign-up with Cloudflare Turnstile and does not start without it.
+1. In the Cloudflare dashboard, open **Turnstile** and choose **Add widget**.
+2. Any name; your domain as the hostname; mode **Managed**.
+3. Keep the two keys it shows for the next step.
 
-1. In the Cloudflare dashboard, open **Turnstile** and **Add widget**.
-2. Add your domain as the hostname. Mode: **Managed**.
-3. Keep the **site key** (public) and the **secret key** (private) for the next step.
+**4. Install.** Answer **3**, or run `./zrzur install --domain chat.example.com`. It checks that the domain points to this machine, asks for the two captcha keys, makes every other key itself and starts. Caddy gets the certificate from Let's Encrypt and renews it.
 
-## 4. Generate the configuration
+To check the domain it asks Cloudflare's `1.1.1.1` two things: which public address this machine has, and which address the domain has.
 
-```bash
-git clone https://github.com/zrzur/self-hosted.git
-cd self-hosted
-./generate_config.sh chat.example.com
-```
-
-The script asks for the Turnstile keys (the secret is typed hidden), whether Zrzur sits behind another reverse proxy, and whether to allow camera and screen sharing. Then it writes:
-
-| File | What it holds |
-| --- | --- |
-| `secrets.env` | Every password and key, generated for this install: MongoDB, Valkey and RabbitMQ passwords, MinIO login, file encryption key, VAPID key pair for push, LiveKit key and secret, link preview keys and your Turnstile keys. Readable only by you (`chmod 600`). |
-| `Revolt.toml` | The backend settings: your addresses, voice and video limits |
-| `livekit.yml` | The voice server |
-| `.env.web` | Your address for the proxy and the web app |
-| `stoat.json` | The client discovery file served at `/.well-known/stoat` |
-
-None of these files are committed (see `.gitignore`). **Back up `secrets.env` now**: without its file encryption key the uploaded files cannot be read, and without its database passwords you cannot reach your data.
-
-To run the script without questions (in scripts or CI), set the answers first: `ZRZUR_BEHIND_PROXY=n ZRZUR_VIDEO=y`, and put the two Turnstile keys in `secrets.env` before the run:
+Without questions, for scripts:
 
 ```bash
-(umask 077; : > secrets.env)
-printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='your-site-key'\n" >> secrets.env
-printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='your-secret-key'\n" >> secrets.env
-ZRZUR_BEHIND_PROXY=n ZRZUR_VIDEO=y ./generate_config.sh chat.example.com < /dev/null
+ZRZUR_TURNSTILE_SITEKEY=... ZRZUR_TURNSTILE_SECRET=... ./zrzur install --domain chat.example.com --yes
 ```
 
-## 5. Start Zrzur
+## On your own network
 
-```bash
-docker compose pull
-docker compose up -d
-docker compose ps
-```
+For a LAN or a VPN, without the internet. Answer **2**, or run `./zrzur install --network zrzur.test`. The name must end in `.test`: that is the only kind of name, besides `localhost`, for which the server runs without a captcha.
 
-The first start takes a minute: MongoDB, Valkey and RabbitMQ start first, the services wait until they are healthy, and Caddy gets the certificate.
+Two things are less comfortable than with a domain:
 
-By default the images are the latest release (`stable`). To pin a release, add the tags to the `.env` file next to `compose.yml`, after running the script (it rewrites `.env` each run):
+- Every device must know the name. Add it in your router (often "local DNS" or "host names"), or put a line such as `192.168.1.20 zrzur.test` into the hosts file of each computer. Phones have no hosts file, so they need the router.
+- There is no public certificate for such a name, so your server signs its own and browsers warn once. To stop the warning, add its root certificate to the devices: `docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .` The browser needs HTTPS for the microphone, so plain HTTP is no way around it.
 
-```bash
-echo "ZRZUR_BACKEND_TAG=27.0.0" >> .env
-echo "ZRZUR_WEB_TAG=27.0.0" >> .env
-```
+With a domain you own, the first way is simpler, even at home.
 
-## 6. Check that it works
+## The owner, and who can sign up
 
-```bash
-curl -fsS https://chat.example.com/api/         # JSON with your addresses
-curl -fsS https://chat.example.com/.well-known/stoat
-```
+Open the address and create your account. On a server that others can reach, sign-up is closed from the start: the installer shows a code for your own account, and `./zrzur invite` makes one for each friend. `./zrzur signup open` lets in everybody who has the address, and `./zrzur signup closed` ends that.
 
-Open `https://chat.example.com`, create an account and sign in. Without email settings, new accounts are ready at once (no confirmation mail). Set up [Email](#email) before you open sign-up to other people.
+The owner has the admin page at `/admin`. That account needs two-factor sign-in, so switch on the authenticator app in **Settings › Account**. The installer waits for it and makes the first account the owner; later, `./zrzur owner` does the same, or `./zrzur owner NAME` for another account.
 
-The [desktop app](https://github.com/zrzur/native) can be pointed at your address (start it with `zrzur --api https://chat.example.com/api`, or set `ZRZUR_API`; the sign-in page then names your server), and bots built with [sdk-js](https://github.com/zrzur/sdk-js) take `https://chat.example.com/api` as their API address.
+You need no owner to chat. Whoever makes a server inside Zrzur runs it.
+
+The [desktop app](https://github.com/zrzur/native) connects to your server when it is started with your address: `zrzur --api https://chat.example.com/api`, or with the variable `ZRZUR_API`. There is no field for it on the sign-in page yet. Phones use the browser.
 
 ## Email
 
@@ -123,84 +113,134 @@ Put the password in `secrets.env`, not in `Revolt.toml`:
 
 ```bash
 printf "REVOLT__API__SMTP__PASSWORD='your-smtp-password'\n" >> secrets.env
-docker compose up -d
+./zrzur start
 ```
 
 Any setting of `Revolt.toml` can be set this way: `REVOLT__` followed by the section and key in capitals, joined by `__`.
 
 ## Optional settings
 
-All settings, with their defaults and a comment on each, are in [`crates/core/config/Revolt.toml`](https://github.com/zrzur/backend/blob/main/crates/core/config/Revolt.toml) of the backend. Set only what you change, in your `Revolt.toml` (or as `REVOLT__…` in `secrets.env` for anything secret). Restart with `docker compose up -d`. The settings most self-hosters change:
+All settings, with their defaults and a comment on each, are in [`crates/core/config/Revolt.toml`](https://github.com/zrzur/backend/blob/main/crates/core/config/Revolt.toml) of the backend. Set only what you change, in your `Revolt.toml` (or as `REVOLT__…` in `secrets.env` for anything secret). After a change in `secrets.env`, `./zrzur start` is enough; after a change in `Revolt.toml`, run `docker compose restart`.
+
+What is finished is on in a new installation, as on zrzur.com: webhooks, forwarding, polls, events, reminders, encrypted direct messages and calls, spam folders. Plugins, voice clips and recorded rooms are off because they are not finished. The settings most self-hosters change:
 
 | Setting | What it does |
 | --- | --- |
-| `[api.registration] invite_only = true` | Only people with an invite can sign up |
-| `[api.security] tenor_key` | Tenor API key: turns on the GIF picker (set it as `REVOLT__API__SECURITY__TENOR_KEY`) |
-| `[features] webhooks_enabled = true` | Allows webhooks |
+| `[api.registration] invite_only` | Only people with a code can sign up; `./zrzur signup` sets it |
+| `[api.security] tenor_key` | Tenor API key for the GIF picker: set it as `REVOLT__API__SECURITY__TENOR_KEY` in `secrets.env`, then `./zrzur gifs on` |
+| `[features]` | One line for each function: `false` switches it off |
 | `[features.limits.*]` | Upload sizes, video resolution and other limits per kind of user |
 
-`generate_config.sh` rewrites `Revolt.toml` when run with `--overwrite`. It keeps `secrets.env` and saves the old file as `Revolt.toml.old`, so copy your own settings back from there.
+Your own changes to the containers belong in `compose.override.yml`, which nothing here overwrites. A new address (`./zrzur install --domain ...`) writes `Revolt.toml` again and keeps the old one as `Revolt.toml.old`; copy your own settings back from there.
 
 ## Behind another reverse proxy
 
-Answer **y** to the reverse proxy question. Caddy then listens on `127.0.0.1:8880` without TLS, and trusts `X-Forwarded-For` only from private addresses. Point your proxy at it, forward WebSocket upgrades for `/ws` and `/livekit`, and terminate TLS there. Change the port in `compose.override.yml` if needed. Voice media (UDP 50000–50100, TCP 7881) still goes straight to the server.
+When ports 80 and 443 already belong to nginx, Traefik, a tunnel or another Caddy: `./zrzur install --domain chat.example.com --behind-proxy`. Zrzur then listens on `127.0.0.1:8880` without TLS (or `--port N`), and trusts `X-Forwarded-For` only from private addresses. Your proxy does HTTPS, sends the whole domain there, keeps the `Host` header and passes WebSockets on, for `/ws` and `/livekit`. In nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8880;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 1h;
+    client_max_body_size 100m;
+}
+```
+
+Voice still goes straight to the machine: TCP 7881 and UDP 7882.
+
+## Voice and the relay
+
+Voice uses one UDP port, 7882. When UDP does not get through, the call goes over TCP 7881. Installations from before `./zrzur` keep their range, UDP 50000-50100.
+
+`./zrzur relay on` adds a relay (TURN, part of LiveKit) on UDP 3478, a port that some office and school networks allow when they block others. Open it in the firewall too. It does not help where only port 443 is allowed: that needs a second address for the relay, which this setup does not do. `./zrzur relay off` removes it.
 
 ## Updating
 
 ```bash
-git pull
-docker compose pull
-docker compose up -d
+./zrzur update
 ```
 
-Read the [CHANGELOG](../CHANGELOG.md) and the [backend release notes](https://github.com/zrzur/backend/releases) first. Database migrations run by themselves when the API starts, so take a [backup](#backups-and-restore) before every update. To go back, set the previous release in `ZRZUR_BACKEND_TAG` / `ZRZUR_WEB_TAG` and restore the backup taken before the update.
+It makes a backup, gets the new version of this folder and of the images, starts it and waits until it answers. The database changes itself when the API starts. What is new: [CHANGELOG](../CHANGELOG.md) and the [releases](https://github.com/zrzur/backend/releases).
+
+If something is wrong with the new version, `./zrzur rollback` brings back the version and the data from before the update. What was written in between is lost, so do not wait for days.
+
+`./zrzur update 27.0.0` goes to one version and stays there; `./zrzur update stable` follows the newest again.
 
 ## Backups and restore
 
-What to keep:
+```bash
+./zrzur backup             # one file in backups/
+./zrzur backup --keep 14   # and delete all but the newest 14
+./zrzur restore backups/zrzur-20261231-040000.tar
+```
 
-- `secrets.env`. Without it the files cannot be decrypted. Store it apart from the data backups.
-- The database:
+The file holds the database, the uploaded files, the configuration and the keys. Without the keys nobody could sign in and no file could be read, so they belong together. It also means that the file opens everything: keep it private and keep a copy on another machine. Zrzur keeps running during a backup.
 
-  ```bash
-  set -a; . ./secrets.env; set +a
-  docker compose exec -T database mongodump --archive --gzip \
-    -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin \
-    > "zrzur-$(date +%F).archive.gz"
-  ```
+`restore` checks the file first, saves what is there now into another backup, and then replaces it. On a new machine, get this repository and run `./zrzur restore FILE`; no install is needed before. If the new machine has another address, change the DNS record, or run `./zrzur install --domain NEW` afterwards.
 
-- Uploaded files: the `data/minio` folder.
+Every night at four (`crontab -e`):
 
-Restore into a running stack:
+```cron
+0 4 * * * cd ~/zrzur && ./zrzur backup --keep 14
+```
+
+Not in the backup: the certificates, which Caddy gets again, and what only lives for minutes, such as who is online.
+
+## An installation made with generate_config.sh
+
+It keeps working as it is; `git pull` and `docker compose up -d` update it as before, and its voice ports stay the same. These commands work on it right away: `status`, `doctor`, `logs`, `backup`, `restore`, `update`, `rollback`, `owner`, `invite`, `signup`, `start`, `stop`.
+
+`./zrzur install --domain YOUR-DOMAIN` takes it over completely, with the small size, the relay and the other switches. Accounts, messages and keys stay. Sign-up is closed then, unless you had set `invite_only` yourself.
+
+## Without ./zrzur
+
+`./zrzur` only writes files and runs `docker compose`; everything can be done by hand.
 
 ```bash
-set -a; . ./secrets.env; set +a
-docker compose exec -T database mongorestore --archive --gzip --drop \
-  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin \
-  < zrzur-2026-12-04.archive.gz
+ZRZUR_BEHIND_PROXY=n ZRZUR_VIDEO=y ./generate_config.sh chat.example.com
+docker compose up -d
 ```
+
+| File | What it holds |
+| --- | --- |
+| `secrets.env` | Every password and key, made for this installation. Readable only by you. |
+| `Revolt.toml` | The settings of the backend, and the key that seals e-mail addresses. The services read it, so on a machine that others use, keep the whole folder private: `chmod 700 ~/zrzur`. |
+| `livekit.yml` | The voice server |
+| `.env` | Which compose files, ports and versions are used |
+| `.env.web`, `stoat.json` | Your address for the proxy and the apps |
+| `compose.generated.yml` | Ports, written by `./zrzur` |
+| `compose.override.yml` | Yours |
+
+None of them is in Git.
 
 ## Security checklist
 
 - `secrets.env` is readable only by you, is never committed, and is backed up somewhere safe.
-- Only ports 80, 443, 7881/TCP and 50000–50100/UDP are open.
+- Only ports 80, 443 and 7881 (TCP) and 7882 (UDP) are open, and 3478 (UDP) with the relay.
+- Sign-up is closed, or you know that it is open. `./zrzur doctor` says which.
 - The Turnstile widget is your own, for your domain.
-- Email is set up before sign-up is open to the public, or `invite_only = true`.
+- Email is set up before sign-up is open to the public.
 - The server's operating system and Docker get security updates.
 - Report security problems in Zrzur's code as described in [SECURITY.md](../.github/SECURITY.md). Problems with your instance are yours to handle.
 
 ## Troubleshooting
 
-See what a service says: `docker compose logs --tail=100 api` (or `events`, `autumn`, `caddy`, …). The API prints its whole configuration, secrets included, when it starts, so do not paste its log in public.
+Start with `./zrzur doctor`: it looks at the machine, the configuration, every service, DNS, the certificate and the voice port, and says what to do. `./zrzur logs api` (or `events`, `autumn`, `caddy`, ...) shows what a service says. Before you paste a log in public, look through it for addresses and names.
 
 | Message or symptom | Cause and fix |
 | --- | --- |
-| `refusing to start: … still hold(s) an example value` | A setting still has the example value from the source code. Run `./generate_config.sh` (it fills in every generated value), or set your own value as the message says. |
-| `refusing to start: api.security.captcha.turnstile_secret … must be set` | The Turnstile keys are missing in `secrets.env`. See [step 3](#3-create-a-captcha-cloudflare-turnstile). |
+| `refusing to start: … still hold(s) an example value` | A setting still has the example value from the source code. Run `./zrzur install` (it fills in every generated value), or set your own value as the message says. |
+| `refusing to start: api.security.captcha.turnstile_secret … must be set` | The Turnstile keys are missing in `secrets.env`. See [the captcha](#on-the-internet-with-a-domain). |
 | `database.mongodb` or `database.redis` named in a refusal | The connection URL has no password. Use the `REVOLT__DATABASE__…` lines `generate_config.sh` writes. |
 | MongoDB authentication fails after an earlier install | MongoDB creates its user only on an empty `data/db`. If `data/db` was created without a password, back it up and either start from an empty folder or create the user from `secrets.env` yourself. |
-| The site has no certificate | DNS does not point at the server yet, or port 80/443 is closed. `docker compose logs caddy` says which. |
-| Voice connects but nobody hears anything | UDP 50000–50100 or TCP 7881 is blocked by a firewall. |
+| The site has no certificate | DNS does not point at the server yet, or port 80/443 is closed. `./zrzur doctor` says which. |
+| Voice connects but nobody hears anything | UDP 7882 (older installations: 50000-50100) and TCP 7881 are blocked by a firewall. |
+| MongoDB stops at once, `Illegal instruction` | The processor has no AVX. On a virtual server, set the CPU type to "host". |
+| `all predefined address pools have been fully subnetted` | Docker has no free network left. `ZRZUR_SUBNET=10.213.80.0/24 ./zrzur install --domain ...` gives Zrzur its own. |
 | `pull access denied` for an image | Check the tag: `stable`, `beta`, a release such as `26.4.0`, or `sha-<commit>`. |
 
 Questions are welcome on the [official server](https://zrzur.cc/zrzur). Bugs go to the issues of the repository they belong to.
