@@ -1,0 +1,1090 @@
+#!/usr/bin/env bash
+# Everything for your own Zrzur server, in one place. "./zrzur help" lists the
+# commands. Works with the Bash 3.2 of macOS and with Git Bash on Windows.
+set -u -o pipefail
+
+# Git Bash would turn the paths inside containers (/data) into Windows paths
+export MSYS_NO_PATHCONV=1
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+
+# A small image that every installation already has; it brings tar and find
+HELPER=docker.io/valkey/valkey:9.0.2-alpine
+SERVICES_WITH_DATA="database:/data/db redis:/data rabbit:/var/lib/rabbitmq minio:/data"
+ASSUME_YES=0
+PROBLEMS=0
+
+temp_log() { (umask 077; : > ".zrzur-$$.log"); echo ".zrzur-$$.log"; }
+say()  { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+ok()   { printf '  ok       %s\n' "$*"; }
+note() { printf '  note     %s\n' "$*"; }
+bad()  { printf '  PROBLEM  %s\n' "$*"; PROBLEMS=$((PROBLEMS + 1)); }
+hint() { printf '           %s\n' "$*"; }
+die()  {
+    printf '\nStopped: %s\n' "$1" >&2; shift
+    while [ $# -gt 0 ]; do printf '  %s\n' "$1" >&2; shift; done
+    exit 1
+}
+
+usage() {
+    cat <<'E'
+Your own Zrzur server.
+
+  ./zrzur install            set it up; run it again to check and repair
+  ./zrzur status             address, version, what runs, memory, last backup
+  ./zrzur doctor             look for problems and say how to fix them
+  ./zrzur logs [SERVICE]     what the services say (-f: keep watching)
+  ./zrzur update [VERSION]   back up, then get the newest version (or VERSION)
+  ./zrzur rollback           back to the version and the data before the update
+  ./zrzur backup             save everything into one file in backups/
+                             (--keep N: delete all but the newest N backups)
+  ./zrzur restore FILE       put a backup back, here or on a new machine
+  ./zrzur owner [NAME]       make an account the owner (default: the first one)
+  ./zrzur signup open|closed who can create an account
+  ./zrzur invite             a code for one new account while sign-up is closed
+  ./zrzur relay on|off       relay (TURN) for friends on strict networks
+  ./zrzur gifs on|off        the GIF service (needs a Tenor key)
+  ./zrzur size small|full    memory limits for a small machine, or none
+  ./zrzur start | stop       start or stop everything, nothing is lost
+  ./zrzur uninstall          remove the containers, keep the data
+                             (--delete-data: the data too)
+
+Options of install, instead of the questions:
+  --local                    only this computer (http://localhost:PORT)
+  --network NAME.test        devices on your own network
+  --domain NAME              on the internet, with HTTPS
+  --behind-proxy             with --domain: your own reverse proxy does HTTPS
+  --port N                   the port of --local and --behind-proxy
+  --yes                      do not ask, take the usual answer
+E
+}
+
+# ----- small helpers -----
+
+# A person at the keyboard (also in "curl ... | bash", where stdin is the script)
+interactive() { [ "$ASSUME_YES" -eq 0 ] && [ -t 0 ] && [ -t 1 ]; }
+
+confirm() { # question, default y|n
+    [ "$ASSUME_YES" -eq 1 ] && return 0
+    interactive || { [ "$2" = y ]; return; }
+    local answer hint_text="[y/N]"
+    [ "$2" = y ] && hint_text="[Y/n]"
+    read -rp "$1 $hint_text " answer
+    case "${answer:-$2}" in y|Y|yes|Yes) return 0 ;; *) return 1 ;; esac
+}
+
+confirm_word() { # word, question: for what cannot be undone
+    [ "$ASSUME_YES" -eq 1 ] && return 0
+    interactive || die "this needs a person to confirm it." "Run it in a terminal, or add --yes if you are sure."
+    local answer
+    read -rp "$2 Type \"$1\" to go on: " answer
+    [ "$answer" = "$1" ] || die "nothing was changed."
+}
+
+env_get() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1; }
+env_set() {
+    touch .env
+    { grep -v "^$1=" .env || true; } > .env.new
+    printf '%s=%s\n' "$1" "$2" >> .env.new
+    mv .env.new .env
+}
+env_unset() { [ -f .env ] || return 0; { grep -v "^$1=" .env || true; } > .env.new; mv .env.new .env; }
+
+# Replace the lines of secrets.env whose key starts with $1 by the lines on
+# stdin. The new copy is private from its first byte and never left behind.
+set_secrets() (
+    umask 077
+    [ -f secrets.env ] || cp secrets.env.example secrets.env || exit 1
+    trap 'rm -f secrets.env.new' EXIT
+    trap 'exit 130' HUP INT TERM
+    rm -f secrets.env.new
+    { grep -v "^$1" secrets.env || true; } > secrets.env.new && cat >> secrets.env.new && mv secrets.env.new secrets.env
+)
+
+here() { pwd -W 2>/dev/null || pwd; } # C:/... in Git Bash
+is_linux() { [ "$(uname -s)" = Linux ]; }
+installed() { [ -f Revolt.toml ] && [ -f secrets.env ]; }
+need_install() { installed || die "Zrzur is not set up in this folder." "Start with: ./zrzur install"; }
+version_at_least() { # have, want (numbers with dots)
+    [ "$(printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$2" ]
+}
+container() { docker compose ps -aq "$1" 2>/dev/null | head -n 1; }
+state_of() { docker inspect --format '{{.State.Status}}' "$1" 2>/dev/null; }
+image_version() {
+    local id; id=$(container "$1"); [ -n "$id" ] || return 0
+    docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$id" 2>/dev/null
+}
+address() { sed -n 's/^app = "\(.*\)"$/\1/p' Revolt.toml 2>/dev/null | head -n 1; }
+domain_name() { address | sed -e 's#^[a-z]*://##' -e 's#[:/].*##'; }
+mode() {
+    local m; m=$(env_get ZRZUR_MODE)
+    if [ -n "$m" ]; then echo "$m"
+    # an installation made with generate_config.sh
+    elif grep -q '^HOSTNAME=:80$' .env.web 2>/dev/null; then echo proxy
+    else echo domain; fi
+}
+
+# The compose files in use, kept in .env so that plain "docker compose" sees
+# the same. Installations made without this script keep their own way.
+refresh_files() {
+    [ -n "$(env_get ZRZUR_MODE)" ] || return 0
+    local files=compose.yml
+    [ "$(env_get ZRZUR_SIZE)" = small ] && files=$files:compose.small.yml
+    [ "$(env_get ZRZUR_STORAGE)" = volumes ] && files=$files:compose.volumes.yml
+    [ "$(env_get ZRZUR_RELAY)" = on ] && files=$files:compose.relay.yml
+    [ -f compose.generated.yml ] && files=$files:compose.generated.yml
+    [ -f compose.override.yml ] && files=$files:compose.override.yml
+    [ "$(env_get COMPOSE_FILE)" = "$files" ] || env_set COMPOSE_FILE "$files"
+    [ "$(env_get COMPOSE_PATH_SEPARATOR)" = : ] || env_set COMPOSE_PATH_SEPARATOR :
+}
+
+# ----- what can be wrong with the machine -----
+
+need_docker() {
+    command -v docker >/dev/null 2>&1 || die "Docker is not installed." \
+        "Linux: https://docs.docker.com/engine/install/" \
+        "Windows and macOS: https://docs.docker.com/desktop/" \
+        "Then run this again."
+    local answer
+    if ! answer=$(docker info --format '{{.ServerVersion}}' 2>&1); then
+        case "$answer" in
+            *"permission denied"*) die "your account may not use Docker." \
+                "sudo usermod -aG docker \"\$USER\"    then sign out, sign in and run this again." ;;
+            *) if is_linux; then
+                   die "Docker is installed but does not run." "sudo systemctl enable --now docker"
+               else
+                   die "Docker Desktop does not run." "Start it, wait until it says \"running\", then run this again."
+               fi ;;
+        esac
+    fi
+    local have; have=$(docker compose version --short 2>/dev/null | sed 's/^v//')
+    [ -n "$have" ] || die "the Docker Compose plugin is missing." "https://docs.docker.com/compose/install/linux/"
+    version_at_least "$have" 2.24.4 || die "Docker Compose $have is too old; 2.24.4 or newer is needed." \
+        "https://docs.docker.com/compose/install/linux/"
+}
+
+port_owner() { docker ps --filter "publish=$1" --format '{{.Names}}' 2>/dev/null | head -n 1; }
+port_busy() { # port, tcp|udp
+    [ -n "$(port_owner "$1")" ] && return 0
+    if command -v ss >/dev/null 2>&1; then
+        if [ "${2:-tcp}" = udp ]; then ss -Hlun; else ss -Hltn; fi 2>/dev/null | awk '{print $4}' | grep "[:.]$1\$" >/dev/null
+    elif command -v netstat >/dev/null 2>&1; then
+        # Windows, macOS and older Linux
+        netstat -an 2>/dev/null | grep -i "${2:-tcp}" | grep -iE "LISTEN|ABH|udp" | grep -E "[:.]$1[[:space:]]" >/dev/null
+    else
+        (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+    fi
+}
+free_port() { # first try, tcp|udp
+    local p=$1
+    while port_busy "$p" "${2:-tcp}"; do p=$((p + 1)); done
+    echo "$p"
+}
+
+check_machine() {
+    local mem arch free
+    mem=$(( $(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0) / 1048576 ))
+    if [ "$mem" -gt 0 ] && [ "$mem" -lt 900 ]; then
+        bad "Docker has $mem MB of memory; Zrzur needs 1 GB at least, 2 GB to be comfortable."
+        hint "Take a bigger server, or add a swap file."
+    elif [ "$mem" -lt 1900 ]; then
+        note "Docker has $mem MB of memory. It works for a few friends; 2 GB is comfortable."
+    else
+        ok "memory: $mem MB for Docker"
+    fi
+
+    free=$(( $(df -Pk . | awk 'NR==2 {print $4}') / 1048576 ))
+    if [ "$free" -lt 5 ]; then
+        bad "only $free GB of disk are free here; the images alone need about 5 GB."
+        hint "Free some space. \"docker system df\" shows what Docker uses."
+    else
+        ok "disk: $free GB free"
+    fi
+
+    arch=$(docker info --format '{{.Architecture}}' 2>/dev/null)
+    case "$arch" in
+        aarch64|arm64)
+            if [ -n "$(env_get ZRZUR_PLATFORM)" ]; then
+                note "ARM processor: Zrzur's images run emulated ($(env_get ZRZUR_PLATFORM)), so slower."
+            elif docker manifest inspect ghcr.io/zrzur/api:stable 2>/dev/null | grep '"arm64"' >/dev/null; then
+                ok "processor: ARM, and Zrzur has images for it"
+            elif [ "$(uname -s)" = Darwin ]; then
+                env_set ZRZUR_PLATFORM linux/amd64
+                note "Apple silicon: Zrzur has no ARM images yet, so Docker Desktop emulates them. Slower, fine for trying."
+            else
+                bad "this machine has an ARM processor (Raspberry Pi and others)."
+                hint "Zrzur's images exist for Intel and AMD processors only so far. Use an x86-64 server."
+            fi ;;
+        *)
+            # MongoDB 5 and newer stop at once without AVX: some cheap virtual servers hide it
+            if is_linux && [ -r /proc/cpuinfo ] && ! grep -qw avx /proc/cpuinfo; then
+                bad "this processor does not offer AVX, and MongoDB does not start without it."
+                hint "On a virtual server, set the CPU type to \"host\", or ask the provider for a plan with AVX."
+            else
+                ok "processor: $arch"
+            fi ;;
+    esac
+}
+
+public_ip() {
+    curl -4 -fsS --max-time 6 https://1.1.1.1/cdn-cgi/trace 2>/dev/null | sed -n 's/^ip=//p'
+}
+dns_of() { # what the rest of the internet sees, not this machine's own hosts file
+    curl -fsS --max-time 6 -H 'accept: application/dns-json' \
+        "https://1.1.1.1/dns-query?name=$1&type=A" 2>/dev/null | grep -oE '"data":"[0-9.]+"' | cut -d'"' -f4
+}
+
+check_dns() { # name; 0 = points here
+    local here there
+    here=$(public_ip); there=$(dns_of "$1")
+    if [ -z "$here" ]; then
+        note "could not find out this machine's public address, so DNS was not checked."
+    elif [ -z "$there" ]; then
+        bad "$1 has no address yet."
+        hint "Where you bought the domain, add a DNS record: type A, name $1, value $here."
+        hint "It can take a few minutes until everybody sees it."
+        return 1
+    elif printf '%s\n' "$there" | grep -x "$here" >/dev/null; then
+        ok "$1 points to this machine ($here)"
+    else
+        bad "$1 points to $(echo "$there" | tr '\n' ' ')but this machine is $here."
+        hint "Change the A record to $here. Behind Cloudflare's proxy (orange cloud) this is expected,"
+        hint "but voice then needs the record set to \"DNS only\" (grey cloud)."
+        return 1
+    fi
+}
+
+# Docker's own words -> what to do
+explain() { # log file
+    local port
+    if grep -qiE "port is already allocated|address already in use|ports are not available|forbidden by its access permissions" "$1"; then
+        port=$(grep -oE "(0\.0\.0\.0|127\.0\.0\.1|\[::\]|:::?):?[0-9]+" "$1" | grep -oE '[0-9]+$' | head -n 1)
+        say "Port ${port:-?} is used by something else on this machine$( [ -n "$port" ] && o=$(port_owner "$port") && [ -n "$o" ] && printf ' (the container %s)' "$o")."
+        if [ "$port" = 80 ] || [ "$port" = 443 ]; then
+            say "Stop that program (often nginx or apache: sudo systemctl disable --now nginx), or keep it"
+            say "as your reverse proxy: ./zrzur install --domain $(domain_name) --behind-proxy"
+        else
+            say "Stop that program, or run ./zrzur install again: on your own computer it picks free ports by itself."
+        fi
+    elif grep -qi "fully subnetted" "$1"; then
+        say "Docker has no free network range left, because of many other projects."
+        say "Give Zrzur one of its own: ZRZUR_SUBNET=10.213.80.0/24 ./zrzur install"
+        say "(or remove networks nobody uses: docker network prune)"
+    elif grep -qi "no matching manifest" "$1"; then
+        say "An image does not exist for this processor. Zrzur's own images are for x86-64 only so far."
+    elif grep -qiE "toomanyrequests|rate limit" "$1"; then
+        say "Docker Hub limits downloads per address and this one is over it. Wait an hour, or sign in: docker login"
+    elif grep -qiE "manifest unknown|pull access denied|not found" "$1"; then
+        say "This version does not exist. Released versions: https://github.com/zrzur/self-hosted/releases"
+    elif grep -qi "no space left" "$1"; then
+        say "The disk is full. \"docker system df\" shows what Docker uses."
+    elif grep -qiE "i/o timeout|TLS handshake timeout|no such host|connection refused|network is unreachable" "$1"; then
+        say "The images could not be downloaded. Check the internet connection and run this again: it goes on where it stopped."
+    elif grep -qi "is unhealthy\|failed to start" "$1"; then
+        say "A service did not come up. What they say:"
+        why_not_up
+    else
+        tail -n 5 "$1"
+    fi
+}
+
+# Services that are not running, with their reason if they gave one
+why_not_up() {
+    local id name status line
+    for id in $(docker compose ps -aq 2>/dev/null); do
+        name=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$id")
+        status=$(docker inspect --format '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}' "$id")
+        [ "$name" = createbuckets ] && continue
+        case "$status" in running|"running healthy") continue ;; esac
+        bad "$name: $status"
+        line=$(docker logs --tail 60 "$id" 2>&1 | grep -v 'Settings {' | grep -iE "refusing to start|panicked|fatal|error|denied|AVX" | tail -n 1 | cut -c1-300)
+        [ -n "$line" ] && hint "$line"
+    done
+}
+
+bring_up() {
+    local log; log=$(temp_log)
+    say "Getting the images (about 1.5 GB the first time) and starting. This can take some minutes."
+    if ! docker compose up -d --remove-orphans > "$log" 2>&1; then
+        printf '\nZrzur did not start.\n' >&2
+        explain "$log" >&2
+        rm -f "$log"
+        return 1
+    fi
+    rm -f "$log"
+}
+
+# ----- is it up? -----
+
+# Where HTTPS is on this machine; a compose.override.yml may have moved it
+https_here() {
+    local at; at=$(docker compose port caddy 443 2>/dev/null | head -n 1 | tr -d '\r')
+    case "$at" in "") at=127.0.0.1:443 ;; 0.0.0.0:*|"[::]:"*) at=127.0.0.1:${at##*:} ;; esac
+    echo "$at"
+}
+
+# Ask this machine itself, whatever DNS and the router do. More curl options
+# may follow the path.
+probe() { # path
+    local path=$1 name; shift
+    name=$(domain_name)
+    case "$(mode)" in
+        local) curl -fsS --max-time 8 "$@" "$(address)$path" ;;
+        proxy) curl -fsS --max-time 8 -H "Host: $name" "$@" "http://$(docker compose port caddy 80 2>/dev/null)$path" ;;
+        *)     curl -fsSk --max-time 8 --connect-to "$name:443:$(https_here)" "$@" "https://$name$path" ;;
+    esac 2>/dev/null
+}
+api_version() { probe /api/ | sed -n 's/^{"zrzur":"\([^"]*\)".*/\1/p'; }
+
+wait_until_up() {
+    printf 'Waiting until it answers '
+    for _ in $(seq 100); do
+        if [ -n "$(api_version)" ] && probe / >/dev/null; then say " it does."; return 0; fi
+        printf '.'
+        sleep 3
+    done
+    say " not after five minutes."
+    why_not_up
+    say "More: ./zrzur logs api"
+    return 1
+}
+
+certificate_ok() { curl -fsS --max-time 8 --connect-to "$(domain_name):443:$(https_here)" "$(address)/api/" >/dev/null 2>&1; }
+
+# ----- database -----
+
+mongo() { # script; the password stays inside the container
+    printf '%s\n' "$1" | docker compose exec -T database sh -c \
+        'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin revolt --file /dev/stdin' 2>/dev/null | tr -d '\r'
+}
+wait_for_database() {
+    for _ in $(seq 90); do
+        [ "$(mongo 'print(db.adminCommand({ping:1}).ok)')" = 1 ] && return 0
+        sleep 2
+    done
+    return 1
+}
+# The oldest account that finished signing up; accounts of the system have no login
+first_account() { mongo 'const a=db.accounts.find({},{_id:1}).sort({_id:1}).toArray().map(x=>x._id); const u=db.users.find({_id:{$in:a}},{username:1}).sort({_id:1}).limit(1).toArray()[0]; if(u) print(u._id+" "+u.username)'; }
+has_two_factor() { [ "$(mongo "const a=db.accounts.findOne({_id:'$1'}); print(a && a.mfa && a.mfa.totp_token && a.mfa.totp_token.status=='Enabled' ? 1 : 0)")" = 1 ]; }
+is_owner() { [ "$(mongo "const g=db.platform_staff.findOne({_id:'$1'}); print(g && !g.disabled && (g.roles||[]).some(r=>/^owner\$/i.test(r)) ? 1 : 0)")" = 1 ]; }
+
+grant_owner() { # id name
+    docker compose exec -T api ./zrzur-staff grant-owner "$1" "Owner of this installation, set with ./zrzur owner" >/dev/null 2>&1 || return 1
+    env_set ZRZUR_OWNER "$1"
+    say "$2 is the owner now. The admin page: $(address)/admin"
+}
+
+TWO_FACTOR_TEXT="Switch on the authenticator app in Settings > Account (the owner's account must have it)"
+
+cmd_owner() {
+    need_install; need_docker
+    local id name line
+    if [ -n "${1:-}" ]; then
+        case "$1" in *[!A-Za-z0-9._-]*) die "a username has letters, digits, dots, _ and - only." ;; esac
+        name=$1
+        id=$(mongo "const u=db.users.findOne({username:'$name',bot:null}); if(u) print(u._id)")
+        [ -n "$id" ] || die "there is no account called $name."
+    else
+        line=$(first_account)
+        [ -n "$line" ] || die "nobody has signed up yet." "Open $(address), create your account, then run this again."
+        id=${line%% *}; name=${line#* }
+    fi
+    is_owner "$id" && { say "$name is already the owner. The admin page: $(address)/admin"; return 0; }
+    has_two_factor "$id" || die "$name has no two-factor sign-in yet." "$TWO_FACTOR_TEXT, then run this again."
+    grant_owner "$id" "$name" || die "the server refused. See: ./zrzur logs api"
+}
+
+# After the first start: the first account belongs to the person at this keyboard
+wait_for_owner() {
+    [ -z "$(env_get ZRZUR_OWNER)" ] || return 0
+    local line id name
+    if ! interactive; then
+        say "Then make the first account the owner: ./zrzur owner"
+        return 0
+    fi
+    say "Create your account there now. This window waits for it (Ctrl+C is fine, nothing is lost)."
+    for _ in $(seq 400); do line=$(first_account); [ -n "$line" ] && break; sleep 4; done
+    [ -n "$line" ] || { say "Nobody signed up. Later: ./zrzur owner"; return 0; }
+    id=${line%% *}; name=${line#* }
+    confirm "The first account is \"$name\". Is that you?" y || { say "Then name the owner yourself: ./zrzur owner NAME"; return 0; }
+    if ! has_two_factor "$id"; then
+        say "You can chat already. For the admin page there is one more step:"
+        say "  $TWO_FACTOR_TEXT."
+        say "This window notices it and makes you the owner. Or do it later: ./zrzur owner"
+        for _ in $(seq 400); do has_two_factor "$id" && break; sleep 4; done
+    fi
+    has_two_factor "$id" && grant_owner "$id" "$name"
+    return 0
+}
+
+# ----- install -----
+
+lan_address() {
+    if [ -n "${ZRZUR_LAN_IP:-}" ]; then echo "$ZRZUR_LAN_IP"; return; fi
+    case "$(uname -s)" in
+        Linux)  ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' ;;
+        Darwin) ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null ;;
+        *)      powershell.exe -NoProfile -Command "(Get-NetIPConfiguration | Where-Object { \$_.IPv4DefaultGateway }).IPv4Address.IPAddress | Select-Object -First 1" 2>/dev/null | tr -d '\r' ;;
+    esac | head -n 1
+}
+
+ask_captcha() {
+    local site secret
+    site=$(sed -n "s/^REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='\(..*\)'/\1/p" secrets.env 2>/dev/null)
+    secret=$(sed -n "s/^REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='\(..*\)'/\1/p" secrets.env 2>/dev/null)
+    [ -n "$site" ] && [ -n "$secret" ] && return 0
+    site=${ZRZUR_TURNSTILE_SITEKEY:-}; secret=${ZRZUR_TURNSTILE_SECRET:-}
+    if { [ -z "$site" ] || [ -z "$secret" ]; } && interactive; then
+        say ""
+        say "A server on the internet needs a captcha at sign-up, or bots fill it with accounts."
+        say "It is free and takes two minutes (your domain does not have to be at Cloudflare):"
+        say "  1. Open https://dash.cloudflare.com/?to=/:account/turnstile and choose \"Add widget\"."
+        say "  2. Any name; hostname: $1; mode: Managed."
+        say "  3. Copy the two keys it shows."
+        read -rp "Site key: " site
+        read -rsp "Secret key (not shown while you paste): " secret; say ""
+    fi
+    { [ -n "$site" ] && [ -n "$secret" ]; } || die "the two captcha keys are missing; the server does not start without them on a public address." \
+        "Run this in a terminal, or set ZRZUR_TURNSTILE_SITEKEY and ZRZUR_TURNSTILE_SECRET." \
+        "How to get them: docs/self-hosting.md, or try --local first, which needs none."
+    case "$site$secret" in *[!A-Za-z0-9._-]*) die "these do not look like Turnstile keys (letters, digits, - and _ only)." ;; esac
+    case "$secret" in 1x0000*|2x0000*|3x0000*) die "this is Cloudflare's public test key, which lets everybody through." "Use the secret key of your own widget." ;; esac
+    printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='%s'\nREVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='%s'\n" "$site" "$secret" \
+        | set_secrets REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_ || die "secrets.env could not be written."
+}
+
+cmd_install() {
+    local want="" name="" behind=0 port="" answer code
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --local) want=local ;;
+            --domain) want=domain; name=${2:-}; [ $# -gt 1 ] && shift ;;
+            --network) want=network; name=${2:-zrzur.test}; [ $# -gt 1 ] && shift ;;
+            --behind-proxy) behind=1 ;;
+            --port) port=${2:-}; [ $# -gt 1 ] && shift ;;
+            --yes|-y) ASSUME_YES=1 ;;
+            *) die "unknown option of install: $1" "See: ./zrzur help" ;;
+        esac
+        shift
+    done
+    command -v curl >/dev/null 2>&1 || die "curl is missing." "Debian and Ubuntu: sudo apt install curl"
+    command -v openssl >/dev/null 2>&1 || die "OpenSSL is missing; it makes the keys." "Debian and Ubuntu: sudo apt install openssl"
+    need_docker
+
+    if installed && [ -z "$want" ]; then
+        step "Zrzur is set up for $(address). Checking and repairing"
+        repair
+    else
+        step "This machine"
+        check_machine
+        if [ "$PROBLEMS" -gt 0 ]; then
+            if [ "$ASSUME_YES" -eq 1 ] || ! interactive || ! confirm "Go on in spite of that?" n; then die "fix the problem above first, then run this again."; fi
+        fi
+        if [ -z "$want" ]; then
+            interactive || die "there is no terminal to ask in." "Say where it runs: --local, --network NAME.test or --domain NAME"
+            step "Who should reach your server?"
+            say "  1  Only this computer (to try it)"
+            say "  2  Devices on my own network"
+            say "  3  Friends on the internet: I have a domain"
+            read -rp "1, 2 or 3: " answer
+            case "$answer" in
+                1) want=local ;;
+                2) want=network
+                   read -rp "A name that ends in .test [zrzur.test]: " name; name=${name:-zrzur.test} ;;
+                3) want=domain
+                   read -rp "Your domain, for example chat.example.com: " name ;;
+                *) die "please answer 1, 2 or 3." ;;
+            esac
+        fi
+        configure "$want" "$name" "$behind" "$port"
+    fi
+    refresh_files
+    docker compose config --quiet || die "the compose files are not valid; see the message above."
+    step "Starting"
+    bring_up || exit 1
+    wait_until_up || exit 1
+    if [ "$(mode)" = domain ] && ! certificate_ok; then
+        for _ in 1 2 3 4 5 6; do sleep 5; certificate_ok && break; done
+        certificate_ok || { note "there is no valid certificate yet. It needs DNS and ports 80 and 443 from the internet."
+                            hint "Caddy tries again by itself. See: ./zrzur doctor"; }
+    fi
+
+    step "Zrzur is ready"
+    say "Open this address: $(address)"
+    case "$(mode)" in
+        network)
+            say "Every device needs to know the name: a line \"$(env_get ZRZUR_VOICE_IP) $(domain_name)\" in its hosts file,"
+            say "or an entry in your router. The browser warns once, because your server signs its own certificate."
+            say "More: docs/self-hosting.md, \"On your own network\"." ;;
+        domain|proxy)
+            say "Voice needs TCP $(env_get ZRZUR_VOICE_TCP_PORT) and UDP $(env_get ZRZUR_VOICE_UDP_PORTS) open in the firewall of your provider or router." ;;
+    esac
+    if signup_closed; then
+        if [ -z "$(first_account)" ]; then
+            code=$(new_code) && say "Your own code for the first account: $code"
+        fi
+        say "A code for each friend: ./zrzur invite"
+    fi
+    warn_open_signup
+    say "Back up: ./zrzur backup     Everything else: ./zrzur help"
+    say ""
+    wait_for_owner
+}
+
+configure() { # mode name behind-proxy port
+    local want=$1 name=$2 behind=$3 port=$4 args old before choice
+    # read now: the configuration is written again below
+    before=$(env_get ZRZUR_MODE); choice=$(signup_choice)
+    name=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | sed -e 's#^https*://##' -e 's#/.*##')
+    case "$want" in
+        local) name=localhost ;;
+        network)
+            case "$name" in *[!a-z0-9.-]*|.test) die "\"$name\" is not a usable name." ;; *.test) ;;
+                *) die "a name on your own network must end in .test, for example zrzur.test." "For a real domain use --domain." ;; esac ;;
+        domain)
+            case "$name" in ""|*[!a-z0-9.-]*|.*|*..*) die "\"$name\" is not a domain name." "It looks like chat.example.com, without https://" ;; *.*) ;;
+                *) die "\"$name\" is not a full domain name." "It looks like chat.example.com" ;; esac
+            case "$name" in *[!0-9.]*) ;; *) die "a domain name is needed, not an IP address: browsers and certificates want one." ;; esac
+            [ "$behind" -eq 1 ] && want=proxy ;;
+    esac
+
+    if installed; then
+        old=$(address)
+        say "Zrzur is set up here for $old."
+        confirm "Write the configuration again for $name? Accounts, messages and keys stay; your changes in Revolt.toml move to Revolt.toml.old." n \
+            || die "nothing was changed." "To check and repair only: ./zrzur install"
+        # our own containers hold the ports we are about to test
+        docker compose stop >/dev/null 2>&1
+    fi
+
+    step "Ports"
+    local http="" tcp=7881 udp=7882 ip="" p
+    if installed; then tcp=$(env_get ZRZUR_VOICE_TCP_PORT); tcp=${tcp:-7881}; udp=$(env_get ZRZUR_VOICE_UDP_PORTS); fi
+    case "$want" in
+        local)
+            http=$(free_port "${port:-8080}")
+            [ -z "$port" ] || [ "$http" = "$port" ] || die "port $port is used by something else."
+            tcp=$(free_port "$tcp"); udp=$(free_port $((tcp + 1)) udp); ip=127.0.0.1
+            ok "http://localhost:$http, voice on $tcp and $udp, all of them only for this computer" ;;
+        proxy)
+            http=$(free_port "${port:-8880}")
+            [ -z "$port" ] || [ "$http" = "$port" ] || die "port $port is used by something else."
+            ok "your reverse proxy sends $name to http://127.0.0.1:$http (docs/self-hosting.md, \"Behind another reverse proxy\")" ;;
+        *)
+            for p in 80 443; do
+                if port_busy "$p"; then
+                    bad "port $p is used by something else$(o=$(port_owner "$p"); [ -n "$o" ] && printf ' (the container %s)' "$o")."
+                    hint "Stop it (often: sudo systemctl disable --now nginx apache2), or keep it as your"
+                    hint "reverse proxy: ./zrzur install --domain $name --behind-proxy"
+                fi
+            done
+            [ "$PROBLEMS" -eq 0 ] || die "ports 80 and 443 must be free: the app and its certificate need them."
+            ok "80 and 443 are free" ;;
+    esac
+    if [ "$want" != local ]; then
+        port_busy "$tcp" && die "TCP port $tcp (voice) is used by something else." "Stop it, or choose another: ZRZUR_VOICE_TCP_PORT=7981 ./zrzur install"
+        ok "voice uses TCP $tcp and UDP ${udp:-its old range}"
+    fi
+    tcp=${ZRZUR_VOICE_TCP_PORT:-$tcp}; udp=${ZRZUR_VOICE_UDP_PORTS:-$udp}
+
+    if [ "$want" = network ]; then
+        ip=$(lan_address)
+        if interactive; then read -rp "This computer's address on your network [${ip:-?}]: " p; ip=${p:-$ip}; fi
+        case "$ip" in ""|*[!0-9.]*) die "could not find this computer's address on your network." "Set it: ZRZUR_LAN_IP=192.168.1.20 ./zrzur install --network $name" ;; esac
+    fi
+    if [ "$want" = domain ] || [ "$want" = proxy ]; then
+        step "Your domain"
+        if ! check_dns "$name"; then
+            confirm "Go on anyway? The certificate comes by itself once DNS is right." y || die "fix the DNS record first, then run this again."
+            PROBLEMS=0
+        fi
+        ask_captcha "$name"
+    fi
+
+    step "Keys and configuration"
+    [ -z "${ZRZUR_SUBNET:-}" ] || env_set ZRZUR_SUBNET "$ZRZUR_SUBNET"
+    args=""
+    [ -f Revolt.toml ] && args=--overwrite   # empty: no argument at all
+    if ! ZRZUR_MODE=$want ZRZUR_VIDEO=y ZRZUR_HTTP_PORT=$http ZRZUR_VOICE_TCP_PORT=$tcp ZRZUR_VOICE_UDP_PORTS=$udp \
+        ZRZUR_VOICE_IP=$ip ZRZUR_RELAY=$(env_get ZRZUR_RELAY) \
+        ZRZUR_SUBNET=$(env_get ZRZUR_SUBNET) bash ./generate_config.sh ${args:+"$args"} "$name" > .zrzur-install.log 2>&1 < /dev/null; then
+        tail -n 5 .zrzur-install.log >&2; rm -f .zrzur-install.log
+        die "the configuration could not be written."
+    fi
+    rm -f .zrzur-install.log
+    env_set ZRZUR_MODE "$want"
+    env_set ZRZUR_VOICE_IP "$ip"
+    [ -n "$(env_get ZRZUR_SIZE)" ] || env_set ZRZUR_SIZE small
+    if [ -z "$(env_get ZRZUR_STORAGE)" ]; then
+        # an existing ./data stays where it is
+        if is_linux || [ -d data/db ]; then env_set ZRZUR_STORAGE folder; else env_set ZRZUR_STORAGE volumes; fi
+    fi
+    [ -z "${COMPOSE_PROJECT_NAME:-}" ] || env_set COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME"
+    ok "every password and key was made for this server and is in secrets.env"
+    # Open on this computer only was no decision about the internet
+    if [ "$want" != local ]; then
+        if [ -z "$choice" ] || [ "$before" = local ]; then choice=true; fi
+        if [ "$choice" = true ]; then
+            set_signup closed
+            ok "only people with a code from you can create an account (./zrzur signup open changes that)"
+        else
+            set_signup open
+        fi
+    fi
+}
+
+repair() {
+    if ! bash ./generate_config.sh --repair "$(domain_name)" > .zrzur-install.log 2>&1 < /dev/null; then
+        tail -n 5 .zrzur-install.log >&2; rm -f .zrzur-install.log
+        die "the configuration could not be repaired."
+    fi
+    rm -f .zrzur-install.log
+    chmod 600 secrets.env livekit.yml 2>/dev/null
+    # the services do not run as root and read this one through the mount
+    chmod a+r Revolt.toml
+    # the published voice ports must be the ones LiveKit uses
+    local tcp udp from to
+    tcp=$(sed -n 's/^ *tcp_port: *//p' livekit.yml); udp=$(sed -n '/^rtc:/,/^[a-z]*:$/s/^ *udp_port: *//p' livekit.yml | head -n 1)
+    from=$(sed -n 's/^ *port_range_start: *//p' livekit.yml); to=$(sed -n 's/^ *port_range_end: *//p' livekit.yml)
+    [ -n "$tcp" ] && env_set ZRZUR_VOICE_TCP_PORT "$tcp"
+    if [ -n "$udp" ]; then env_set ZRZUR_VOICE_UDP_PORTS "$udp"; elif [ -n "$from" ]; then env_set ZRZUR_VOICE_UDP_PORTS "$from-$to"; fi
+    ok "keys are complete"
+}
+
+# ----- everyday commands -----
+
+last_backup() { ls -1t backups/zrzur-*.tar 2>/dev/null | head -n 1; }
+
+cmd_status() {
+    need_install; need_docker
+    local id running=0 all=0 ids v
+    v=$(api_version)
+    say "Address   $(address)"
+    if [ -n "$v" ]; then say "Answers   yes, version $v (web $(image_version web))"; else say "Answers   NO. See: ./zrzur doctor"; fi
+    ids=$(docker compose ps -aq 2>/dev/null)
+    for id in $ids; do
+        [ "$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$id")" = createbuckets ] && continue
+        all=$((all + 1)); [ "$(state_of "$id")" = running ] && running=$((running + 1))
+    done
+    say "Services  $running of $all run"
+    if [ "$running" -gt 0 ]; then
+        docker stats --no-stream --format '{{.MemUsage}}' $ids 2>/dev/null | awk '
+            { v=$1; n=v+0; if (v ~ /GiB/) n*=1024; else if (v ~ /KiB/) n/=1024; else if (v !~ /MiB/) n=0; s+=n }
+            END { printf "Memory    %d MB in use\n", s }'
+    fi
+    v=$(env_get ZRZUR_SIZE); say "Size      ${v:-full}"
+    v=$(last_backup); say "Backup    ${v:-none yet: ./zrzur backup}"
+}
+
+cmd_doctor() {
+    need_install; need_docker
+    local name code v key missing=""
+    name=$(domain_name)
+    step "Machine"; check_machine
+    step "Configuration"
+    if docker compose config --quiet 2>/dev/null; then ok "the compose files are valid"; else bad "the compose files are not valid:"; docker compose config --quiet 2>&1 | tail -n 3; fi
+    for key in MONGO_INITDB_ROOT_PASSWORD VALKEY_PASSWORD RABBITMQ_DEFAULT_PASS REVOLT__FILES__ENCRYPTION_KEY REVOLT__JANUARY__EMBED_KEY REVOLT__CRYPTO__INDEX_KEY REVOLT__CRYPTO__PEPPER; do
+        grep -q "^$key=..*" secrets.env || missing="$missing $key"
+    done
+    if [ -z "$missing" ]; then ok "every key is in secrets.env"; else bad "missing in secrets.env:$missing"; hint "./zrzur install adds what is missing"; fi
+    if is_linux && [ "$(stat -c %a secrets.env 2>/dev/null)" != 600 ]; then bad "other accounts on this machine can read secrets.env"; hint "chmod 600 secrets.env"; fi
+
+    step "Services"
+    code=$PROBLEMS; why_not_up; [ "$code" -eq "$PROBLEMS" ] && ok "all of them run"
+    [ -n "$(docker compose ps -aq 2>/dev/null)" ] || { bad "nothing is started"; hint "./zrzur start"; }
+    v=$(api_version)
+    if [ -n "$v" ]; then ok "the API answers (version $v)"; else bad "the API does not answer"; hint "./zrzur logs api"; fi
+    if probe / >/dev/null; then ok "the app answers"; else bad "the app does not answer"; hint "./zrzur logs web"; fi
+    # behind the proxy: a 502 means that the service itself is down
+    case "$(http_code /autumn/)" in 000|50?) bad "the file service does not answer"; hint "./zrzur logs autumn" ;; *) ok "the file service answers" ;; esac
+    if [ "$(http_code /ws --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $(openssl rand -base64 16)")" = 101 ]; then ok "live events answer"
+    else bad "live events do not answer: messages appear only after a reload"; hint "./zrzur logs events"; fi
+    case "$(http_code /livekit/)" in 000|50?) bad "the voice server does not answer"; hint "./zrzur logs livekit" ;; *) ok "the voice server answers" ;; esac
+
+    step "Network"
+    case "$(mode)" in
+        domain)
+            check_dns "$name"
+            if certificate_ok; then ok "the certificate is valid"; else bad "there is no valid certificate"
+                hint "Ports 80 and 443 must be reachable from the internet. Caddy's reason: ./zrzur logs caddy"; fi ;;
+        proxy)
+            check_dns "$name"
+            if curl -fsS --max-time 8 "https://$name/api/" >/dev/null 2>&1; then ok "https://$name answers through your proxy"
+            else bad "https://$name does not answer through your proxy"; hint "docs/self-hosting.md, \"Behind another reverse proxy\""; fi ;;
+        network) ok "for your own network only, as $name" ;;
+        local) ok "for this computer only" ;;
+    esac
+    v=$(env_get ZRZUR_VOICE_TCP_PORT); v=${v:-7881}
+    if (exec 3<>"/dev/tcp/127.0.0.1/$v") 2>/dev/null; then ok "voice listens on TCP $v"; else bad "nothing listens on TCP $v (voice)"; hint "./zrzur logs livekit"; fi
+    if [ "$(mode)" = domain ] || [ "$(mode)" = proxy ]; then
+        key=$(env_get ZRZUR_VOICE_UDP_PORTS)
+        note "UDP ${key:-50000-50100} (voice) cannot be tested from this machine itself. If a call connects but stays"
+        hint "silent, open TCP $v and UDP ${key:-50000-50100} in the firewall of your provider and your router."
+        [ "$(env_get ZRZUR_RELAY)" = on ] && hint "The relay needs UDP 3478 too."
+    fi
+
+    step "Good to know"
+    if grep -q '^\[api.smtp\]' Revolt.toml || grep -q '^REVOLT__API__SMTP__HOST=..*' secrets.env; then ok "e-mail is set up"
+    else note "no e-mail: nobody can reset a forgotten password (docs/self-hosting.md, \"Email\")"; fi
+    v=$(last_backup)
+    if [ -z "$v" ]; then note "there is no backup yet: ./zrzur backup"
+    elif [ -n "$(find "$v" -mtime +7 2>/dev/null)" ]; then note "the last backup is older than a week: ./zrzur backup"
+    else ok "last backup: $v"; fi
+    if [ "$(mode)" != local ]; then
+        if signup_closed; then ok "sign-up needs a code from you"; else note "sign-up is OPEN to everybody who finds the address: ./zrzur signup closed"; fi
+    fi
+    [ -n "$(env_get ZRZUR_OWNER)" ] || note "no owner was set with ./zrzur owner"
+
+    say ""
+    if [ "$PROBLEMS" -eq 0 ]; then say "No problems found."; else say "$PROBLEMS problem(s) found."; return 1; fi
+}
+
+# The status code; more curl options may follow the path. A WebSocket stays
+# open, so its answer is read from the headers and the time limit is short.
+http_code() {
+    local path=$1 name code limit=8; shift; name=$(domain_name)
+    [ $# -gt 0 ] && limit=3
+    case "$(mode)" in
+        local) code=$(curl -si --max-time $limit "$@" "$(address)$path") ;;
+        proxy) code=$(curl -si --max-time $limit "$@" -H "Host: $name" "http://$(docker compose port caddy 80 2>/dev/null)$path") ;;
+        *)     code=$(curl -ski --max-time $limit --connect-to "$name:443:$(https_here)" "$@" "https://$name$path") ;;
+    esac 2>/dev/null
+    code=$(printf '%s\n' "$code" | tr -d '\0' | sed -n '1s/^HTTP[^ ]* \([0-9]*\).*/\1/p')
+    echo "${code:-000}"
+}
+
+cmd_logs() {
+    need_install; need_docker
+    # a service prints its whole configuration, keys included, when it starts
+    docker compose logs --tail 200 "$@" 2>&1 | grep --line-buffered -v 'Settings {'
+}
+
+cmd_start() { need_install; need_docker; bring_up && wait_until_up && say "Open $(address)"; }
+cmd_stop() { need_install; need_docker; docker compose stop && say "Stopped. Nothing is lost; ./zrzur start starts it again."; }
+
+switch() { # .env key, value: apply and restart what changed
+    env_set "$1" "$2"; refresh_files; bring_up && wait_until_up
+}
+managed() { [ -n "$(env_get ZRZUR_MODE)" ] || die "this installation was made with generate_config.sh, so this switch is not managed here." "./zrzur install --domain $(domain_name) takes it over; accounts, messages and keys stay."; }
+
+cmd_size() {
+    need_install; need_docker; managed
+    case "${1:-}" in small|full) switch ZRZUR_SIZE "$1" ;; *) die "say small or full." ;; esac
+}
+cmd_gifs() {
+    need_install; need_docker; managed
+    case "${1:-}" in
+        on) grep -q '^REVOLT__API__SECURITY__TENOR_KEY=..*' secrets.env || die "GIFs need a Tenor API key." \
+                "Add the line REVOLT__API__SECURITY__TENOR_KEY='your-key' to secrets.env, then run this again."
+            switch COMPOSE_PROFILES gifs ;;
+        off) docker compose --profile gifs stop gifbox >/dev/null 2>&1; docker compose --profile gifs rm -f gifbox >/dev/null 2>&1; env_unset COMPOSE_PROFILES; say "GIFs are off." ;;
+        *) die "say on or off." ;;
+    esac
+}
+cmd_relay() {
+    need_install; need_docker; managed
+    local new
+    case "${1:-}" in on|off) ;; *) die "say on or off." ;; esac
+    [ "$(mode)" != local ] || die "only this computer reaches this server, so a relay has nothing to do."
+    # only the turn section of livekit.yml changes
+    new=$(awk -v on="$1" '
+        /^turn:/ { print; if (on == "on") { print "  enabled: true"; print "  udp_port: 3478" } else print "  enabled: false"; skip=1; next }
+        skip && /^  / { next }
+        { skip=0; print }' livekit.yml)
+    printf '%s\n' "$new" > livekit.yml
+    env_set ZRZUR_RELAY "$1"; refresh_files
+    bring_up && docker compose restart livekit >/dev/null 2>&1 && wait_until_up || return 1
+    if [ "$1" = on ]; then say "The relay is on. Open UDP 3478 in the firewall."; else say "The relay is off."; fi
+}
+# What the operator chose: true (closed), false (open) or nothing at all.
+# secrets.env wins over Revolt.toml, as in the server itself.
+signup_choice() {
+    local v
+    v=$(sed -n "s/^REVOLT__API__REGISTRATION__INVITE_ONLY=['\"]*\([a-z]*\).*/\1/p" secrets.env 2>/dev/null | tail -n 1)
+    [ -n "$v" ] || v=$(sed -n 's/^ *invite_only *= *\([a-z]*\).*/\1/p' Revolt.toml 2>/dev/null | tail -n 1)
+    echo "$v"
+}
+signup_closed() { [ "$(signup_choice)" = true ]; }
+set_signup() { # open|closed
+    local value=false
+    [ "$1" = closed ] && value=true
+    printf "REVOLT__API__REGISTRATION__INVITE_ONLY='%s'\n" "$value" | set_secrets REVOLT__API__REGISTRATION__INVITE_ONLY= \
+        || die "secrets.env could not be written."
+}
+warn_open_signup() { # every way that ends with a server others can reach
+    [ "$(mode)" != local ] && ! signup_closed || return 0
+    say ""
+    say "WARNING: sign-up is OPEN. Everybody who finds $(address) can create an account."
+    say "         To let in only people with a code from you: ./zrzur signup closed"
+}
+cmd_signup() {
+    need_install; need_docker
+    case "${1:-}" in open|closed) set_signup "$1" ;; *) die "say open or closed." ;; esac
+    bring_up && wait_until_up || return 1
+    if [ "$1" = closed ]; then say "Sign-up is closed. A code for one new account: ./zrzur invite"; elif [ "$(mode)" = local ]; then say "Sign-up is open."; else warn_open_signup; fi
+}
+new_code() {
+    local code
+    code=$(head -c 256 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Za-km-z2-9' | head -c 12)
+    [ "$(mongo "print(db.account_invites.insertOne({_id:'$code'}).acknowledged ? 1 : 0)")" = 1 ] && echo "$code"
+}
+cmd_invite() {
+    need_install; need_docker
+    local code
+    code=$(new_code) || die "the database did not take the code." "See: ./zrzur doctor"
+    say "Code for one new account: $code"
+    signup_closed || say "(Sign-up is open at the moment, so nobody needs a code. ./zrzur signup closed changes that.)"
+}
+
+# ----- backup and restore -----
+
+checksum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+
+backup() { # prints the file name on the last line
+    local id work stamp file
+    id=$(container minio)
+    [ -n "$id" ] && [ -n "$(container database)" ] || die "Zrzur is not started, so there is nothing to read the data from." "./zrzur start"
+    stamp=$(date +%Y%m%d-%H%M%S)
+    file=backups/zrzur-$stamp.tar
+    work=backups/.work-$stamp/zrzur-backup
+    # secrets are inside: only for you
+    (umask 077; mkdir -p "$work/config") || die "cannot write into $(here)/backups."
+    chmod 700 backups 2>/dev/null
+    trap 'rm -rf "backups/.work-'"$stamp"'"' EXIT
+
+    say "Database..." >&2
+    docker compose exec -T database sh -c 'mongodump --quiet --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' > "$work/database.archive.gz" \
+        && gzip -t "$work/database.archive.gz" 2>/dev/null || die "the database could not be saved; no backup was made." "See: ./zrzur doctor"
+    say "Files..." >&2
+    docker run --rm --volumes-from "$id:ro" "$HELPER" tar -C /data -cf - . > "$work/files.tar" \
+        || die "the uploaded files could not be saved; no backup was made." "Is the disk full? df -h"
+    for f in secrets.env Revolt.toml livekit.yml .env .env.web stoat.json compose.generated.yml compose.override.yml; do
+        [ -f "$f" ] && cp "$f" "$work/config/"
+    done
+    printf 'format=1\ndate=%s\naddress=%s\nbackend=%s\nweb=%s\n' "$stamp" "$(address)" "$(image_version api)" "$(image_version web)" > "$work/about.txt"
+    (cd "$work" && find . -type f ! -name SHA256SUMS | sort | while read -r f; do checksum "$f"; done > SHA256SUMS)
+    (umask 077; tar -C "backups/.work-$stamp" -cf "$file.part" zrzur-backup) && mv "$file.part" "$file" || { rm -f "$file.part"; die "the backup file could not be written." "Is the disk full? df -h"; }
+    rm -rf "backups/.work-$stamp"; trap - EXIT
+    echo "$file"
+}
+
+cmd_backup() {
+    need_install; need_docker
+    local keep="" file
+    [ "${1:-}" = --keep ] && keep=${2:-}
+    case "$keep" in *[!0-9]*|0) die "--keep needs a number, 1 or more." ;; esac
+    file=$(backup) || exit 1
+    say "Saved: $(here)/$file ($(du -h "$file" | cut -f1))"
+    say "It holds everything, the keys too. Copy it to another machine and keep it private."
+    if [ -n "$keep" ]; then
+        ls -1t backups/zrzur-*.tar | tail -n "+$((keep + 1))" | while read -r f; do rm -f "$f" && say "Deleted the old $f"; done
+    fi
+}
+
+wipe_data() { # empties the data of the containers of this installation, whatever holds it
+    local pair id
+    for pair in $SERVICES_WITH_DATA; do
+        id=$(container "${pair%%:*}")
+        [ -n "$id" ] || return 1
+        docker run --rm --volumes-from "$id" "$HELPER" find "${pair#*:}" -mindepth 1 -delete || return 1
+    done
+}
+
+restore() { # file, version to pin (may be empty)
+    local file=$1 pin=$2 work project storage b id
+    work=backups/.restore-$$
+    (umask 077; mkdir -p "$work"); trap 'rm -rf "backups/.restore-'"$$"'"' EXIT
+    tar -C "$work" -xf "$file" 2>/dev/null && [ -f "$work/zrzur-backup/about.txt" ] || die "$file is not a Zrzur backup, or it is damaged."
+    b=$work/zrzur-backup
+    grep -qx 'format=1' "$b/about.txt" || die "this backup was made by a newer ./zrzur." "Update this folder first: git pull"
+    (cd "$b" && { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c SHA256SUMS; else shasum -a 256 -c SHA256SUMS; fi; } >/dev/null 2>&1) \
+        || die "$file is damaged: its checksums do not match. Nothing was changed."
+
+    project=$(env_get COMPOSE_PROJECT_NAME); project=${project:-${COMPOSE_PROJECT_NAME:-}}
+    storage=$(env_get ZRZUR_STORAGE)
+    if [ -n "$(docker compose ps -aq 2>/dev/null)" ]; then docker compose down >/dev/null 2>&1; fi
+    for f in secrets.env Revolt.toml livekit.yml .env .env.web stoat.json compose.generated.yml compose.override.yml; do
+        [ -f "$b/config/$f" ] || continue
+        rm -f "$f"; (umask 077; cat "$b/config/$f" > "$f")
+    done
+    # the services do not run as root and read these through the mount
+    chmod a+r Revolt.toml stoat.json .env.web 2>/dev/null
+    [ -z "$project" ] || env_set COMPOSE_PROJECT_NAME "$project"
+    if [ -n "$(env_get ZRZUR_MODE)" ]; then
+        if [ -z "$storage" ]; then if is_linux; then storage=folder; else storage=volumes; fi; fi
+        env_set ZRZUR_STORAGE "$storage"
+    fi
+    if [ -n "$pin" ]; then env_set ZRZUR_BACKEND_TAG "$pin"; env_set ZRZUR_WEB_TAG "${3:-$pin}"; fi
+    refresh_files
+
+    local log; log=$(temp_log)
+    docker compose create database redis rabbit minio > "$log" 2>&1 || { explain "$log"; rm -f "$log"; die "the containers could not be made; the backup file is untouched."; }
+    rm -f "$log"
+    wipe_data || die "the old data could not be removed; the backup file is untouched."
+    say "Files..."
+    id=$(container minio)
+    docker run -i --rm --volumes-from "$id" "$HELPER" tar -C /data -xf - < "$b/files.tar" || die "the files could not be restored; run the same command again."
+    say "Database..."
+    docker compose up -d database >/dev/null 2>&1
+    wait_for_database || die "the database does not start." "See: ./zrzur logs database"
+    # without MongoDB's own accounts: the container made them from secrets.env,
+    # and replacing them would end the very session that restores
+    docker compose exec -T database sh -c 'mongorestore --quiet --archive --gzip --drop --nsExclude "admin.*" -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' < "$b/database.archive.gz" \
+        || die "the database could not be restored; run the same command again."
+    rm -rf "$work"; trap - EXIT
+    bring_up && wait_until_up
+}
+
+cmd_restore() {
+    local file="" safety
+    while [ $# -gt 0 ]; do case "$1" in --yes|-y) ASSUME_YES=1 ;; *) file=$1 ;; esac; shift; done
+    [ -n "$file" ] || die "which backup? ./zrzur restore FILE" "Here: $(ls -1t backups/zrzur-*.tar 2>/dev/null | head -n 5 | tr '\n' ' ')"
+    [ -f "$file" ] || die "there is no file $file."
+    need_docker
+    say "This backup: $(tar -xOf "$file" zrzur-backup/about.txt 2>/dev/null | grep -v format | tr '\n' ' ')"
+    if installed && [ -n "$(docker compose ps -aq database 2>/dev/null)" ]; then
+        confirm_word restore "Everything that is on this server now is replaced by it."
+        if [ "$(state_of "$(container database)")" = running ]; then
+            say "First a backup of what is here now."
+            safety=$(backup) || die "what is here now could not be saved, so nothing was replaced."
+            say "Saved: $safety"
+        else
+            confirm_word replace "What is here now cannot be saved first, because the database does not run."
+        fi
+    fi
+    restore "$file" "" || exit 1
+    say "Restored. Open $(address)"
+    warn_open_signup
+}
+
+# ----- update -----
+
+published() { docker manifest inspect "ghcr.io/zrzur/$1:$2" >/dev/null 2>&1; }
+cmd_update() {
+    need_install; need_docker
+    local want="" want_web="" have web file
+    while [ $# -gt 0 ]; do
+        case "$1" in --yes|-y) ASSUME_YES=1 ;; *) if [ -z "$want" ]; then want=$1; else want_web=$1; fi ;; esac
+        shift
+    done
+    case "$want$want_web" in *[!A-Za-z0-9.-]*) die "\"$want $want_web\" is not a version." ;; esac
+    if [ -n "$want" ] && [ "$want" != stable ]; then
+        # looked up before anything is touched
+        published api "$want" || die "version $want does not exist, or ghcr.io cannot be reached." "Released versions: https://github.com/zrzur/backend/releases"
+        published web "${want_web:-$want}" || die "the app has no version ${want_web:-$want}; it is sometimes numbered differently." "Name both: ./zrzur update $want APP-VERSION (https://github.com/zrzur/web/releases)"
+    fi
+    have=$(image_version api); web=$(image_version web)
+    say "Now: version ${have:-unknown}. What is new: https://github.com/zrzur/self-hosted/releases"
+    step "Backup"
+    file=$(backup) || exit 1
+    say "Saved: $file"
+    env_set ZRZUR_PREVIOUS_BACKUP "$file"
+    env_set ZRZUR_PREVIOUS_BACKEND "$have"
+    env_set ZRZUR_PREVIOUS_WEB "$web"
+
+    step "This folder"
+    if [ ! -d .git ] && [ ! -f .git ]; then
+        note "not a Git clone, so only the images are updated."
+    elif ! git diff --quiet HEAD -- 2>/dev/null; then
+        note "you changed files of this repository, so it was not updated. Your own settings belong in compose.override.yml."
+    elif git pull --ff-only --quiet 2>/dev/null; then ok "up to date"
+    else note "git pull did not work (no connection, or a branch without a remote); only the images are updated."; fi
+    # the script itself may be a new one now
+    exec bash ./zrzur _update "$want" "$want_web"
+}
+
+after_pull() {
+    local want=${1:-} want_web=${2:-${1:-}} pinned pinned_web log
+    pinned=$(env_get ZRZUR_BACKEND_TAG); pinned_web=$(env_get ZRZUR_WEB_TAG)
+    if [ "$want" = stable ]; then env_unset ZRZUR_BACKEND_TAG; env_unset ZRZUR_WEB_TAG
+    elif [ -n "$want" ]; then env_set ZRZUR_BACKEND_TAG "$want"; env_set ZRZUR_WEB_TAG "$want_web"
+    elif [ -n "$pinned" ]; then note "you stay on version $pinned, as set in .env. For the newest: ./zrzur update stable"; fi
+    step "New version"
+    repair
+    refresh_files
+    log=$(temp_log)
+    if ! docker compose pull > "$log" 2>&1; then
+        explain "$log"; rm -f "$log"
+        if [ -n "$want" ]; then
+            if [ -n "$pinned" ]; then env_set ZRZUR_BACKEND_TAG "$pinned"; else env_unset ZRZUR_BACKEND_TAG; fi
+            if [ -n "$pinned_web" ]; then env_set ZRZUR_WEB_TAG "$pinned_web"; else env_unset ZRZUR_WEB_TAG; fi
+        fi
+        die "the new images could not be downloaded. The old version still runs."
+    fi
+    rm -f "$log"
+    if bring_up && wait_until_up; then
+        warn_open_signup
+        say "Version $(api_version) runs. If something is wrong with it: ./zrzur rollback"
+    else
+        die "the new version does not answer." "Back to the one before, with its data: ./zrzur rollback"
+    fi
+}
+
+cmd_rollback() {
+    need_install; need_docker
+    [ "${1:-}" = --yes ] && ASSUME_YES=1
+    local file backend web
+    file=$(env_get ZRZUR_PREVIOUS_BACKUP); backend=$(env_get ZRZUR_PREVIOUS_BACKEND); web=$(env_get ZRZUR_PREVIOUS_WEB)
+    [ -n "$file" ] && [ -n "$backend" ] || die "there was no update with ./zrzur update, so there is nothing to go back to."
+    [ -f "$file" ] || die "the backup $file from before the update is gone."
+    confirm_word rollback "Back to version $backend and the data of $file. What was written since then is lost."
+    restore "$file" "$backend" "$web" || exit 1
+    say "Version $(api_version) runs again and stays until you run: ./zrzur update stable"
+}
+
+# ----- goodbye -----
+
+cmd_uninstall() {
+    need_install; need_docker
+    local delete=0
+    while [ $# -gt 0 ]; do case "$1" in --delete-data) delete=1 ;; --yes|-y) ASSUME_YES=1 ;; *) die "unknown option: $1" ;; esac; shift; done
+    if [ "$delete" -eq 0 ]; then
+        docker compose --profile gifs down --remove-orphans || exit 1
+        say "The containers are gone. Your data, keys and backups are still here; ./zrzur start brings everything back."
+        say "To delete the data too: ./zrzur uninstall --delete-data"
+        return 0
+    fi
+    confirm_word delete "Every account, message and file of $(address) is deleted for good, and the keys. Backups in backups/ stay."
+    docker compose --profile gifs down --remove-orphans >/dev/null 2>&1
+    # made again without starting: this is how their data is reached
+    docker compose create database redis rabbit minio >/dev/null 2>&1
+    wipe_data || die "the data could not be deleted completely; run this again."
+    docker compose --profile gifs down --volumes --remove-orphans || exit 1
+    if [ -d data ]; then docker run --rm -v "$(here)/data:/d" "$HELPER" find /d -mindepth 1 -delete; rmdir data; fi
+    rm -f secrets.env Revolt.toml livekit.yml .env .env.web stoat.json compose.generated.yml ./*.old
+    say "Deleted. Backups are still in $(here)/backups. You can remove this folder now."
+}
+
+main() {
+    local cmd=${1:-help}
+    [ $# -gt 0 ] && shift
+    refresh_files
+    case "$cmd" in
+        install) cmd_install "$@" ;;
+        status) cmd_status ;;
+        doctor) cmd_doctor ;;
+        logs) cmd_logs "$@" ;;
+        update) cmd_update "$@" ;;
+        _update) after_pull "$@" ;;
+        rollback) cmd_rollback "$@" ;;
+        backup) cmd_backup "$@" ;;
+        restore) cmd_restore "$@" ;;
+        owner) cmd_owner "$@" ;;
+        signup) cmd_signup "$@" ;;
+        invite) cmd_invite ;;
+        relay) cmd_relay "$@" ;;
+        gifs) cmd_gifs "$@" ;;
+        size) cmd_size "$@" ;;
+        start) cmd_start ;;
+        stop) cmd_stop ;;
+        uninstall) cmd_uninstall "$@" ;;
+        help|-h|--help) usage ;;
+        *) usage; die "there is no command \"$cmd\"." ;;
+    esac
+}
+
+# scripts/test-zrzur.sh loads the functions without running a command
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+# read completely before it runs: "update" replaces this file
+main "$@"; exit $?

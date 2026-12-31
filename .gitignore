@@ -57,3 +57,9 @@ coverage/
 
 # Python caches (check-edge.sh imports prepare-config.py)
 __pycache__/
+
+# written by ./zrzur
+backups/
+compose.generated.yml
+.zrzur-*
+*.new

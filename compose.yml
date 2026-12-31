@@ -4,7 +4,8 @@ name: zrzur
 # zrzur/web CI (ghcr.io/zrzur/*). Pin versions with ZRZUR_BACKEND_TAG / ZRZUR_WEB_TAG
 # (default: stable, the latest release; for example ZRZUR_BACKEND_TAG=27.0.0).
 # Every password and key comes from secrets.env, written by ./generate_config.sh.
-# For a real server use production/ instead. Data-plane only (no app images):
+# ./zrzur installs and looks after all of this. production/ holds the files of the
+# official servers, as a reference. Data-plane only (no app images):
 #   docker compose -f compose.yml -f compose.local.yml up -d
 
 services:
@@ -17,11 +18,14 @@ services:
     volumes:
       - ./data/db:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok?0:1)"]
+      # Only looks whether the port is open: starting mongosh every 10 seconds
+      # costs more than the database. On the container's own address, because
+      # the first start listens on 127.0.0.1 while it creates the user.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/$$(hostname)/27017"]
       interval: 10s
       timeout: 10s
-      retries: 5
-      start_period: 10s
+      retries: 12
+      start_period: 60s
 
   # Redis: Event message broker & KV store
   redis:
@@ -46,11 +50,12 @@ services:
     volumes:
       - ./data/rabbit:/var/lib/rabbitmq
     healthcheck:
-      test: rabbitmq-diagnostics -q ping
+      # the port opens last; rabbitmq-diagnostics would start a second Erlang every time
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5672"]
       interval: 10s
       timeout: 10s
-      retries: 3
-      start_period: 20s
+      retries: 12
+      start_period: 60s
 
   # MinIO: S3-compatible storage server
   minio:
@@ -95,6 +100,7 @@ services:
   # API server
   api:
     image: ghcr.io/zrzur/api:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     depends_on:
       database:
@@ -103,6 +109,8 @@ services:
         condition: service_healthy
       rabbit:
         condition: service_healthy
+        # what is sent through a lost connection is lost until the service starts again
+        restart: true
     volumes:
       - type: bind
         source: ./Revolt.toml
@@ -112,6 +120,7 @@ services:
   # Events service
   events:
     image: ghcr.io/zrzur/events:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     depends_on:
       database:
@@ -127,6 +136,7 @@ services:
   # File server
   autumn:
     image: ghcr.io/zrzur/autumn:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     depends_on:
       database:
@@ -142,6 +152,7 @@ services:
   # Metadata and image proxy
   january:
     image: ghcr.io/zrzur/january:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     volumes:
       - type: bind
@@ -152,6 +163,7 @@ services:
   # Tenor proxy
   gifbox:
     image: ghcr.io/zrzur/gifbox:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     volumes:
       - type: bind
@@ -162,6 +174,7 @@ services:
   # Regular task daemon
   crond:
     image: ghcr.io/zrzur/crond:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     depends_on:
       database:
@@ -177,6 +190,7 @@ services:
   # Push notification daemon
   pushd:
     image: ghcr.io/zrzur/pushd:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     depends_on:
       database:
@@ -185,6 +199,8 @@ services:
         condition: service_healthy
       rabbit:
         condition: service_healthy
+        # what is sent through a lost connection is lost until the service starts again
+        restart: true
     volumes:
       - type: bind
         source: ./Revolt.toml
@@ -194,6 +210,7 @@ services:
   # Voice ingress daemon
   voice-ingress:
     image: ghcr.io/zrzur/voice-ingress:${ZRZUR_BACKEND_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     env_file: secrets.env
     restart: always
     depends_on:
@@ -201,6 +218,8 @@ services:
         condition: service_healthy
       rabbit:
         condition: service_healthy
+        # what is sent through a lost connection is lost until the service starts again
+        restart: true
     volumes:
       - type: bind
         source: ./Revolt.toml
@@ -213,8 +232,11 @@ services:
         condition: service_healthy
     command: --config /etc/livekit.yml
     ports:
-      - "7881:7881"
-      - "50000-50100:50000-50100/udp"
+      # The same number inside and outside: LiveKit tells it to the callers.
+      # generate_config.sh writes both into .env and livekit.yml. The range is
+      # for installations from before that; new ones use one UDP port (7882).
+      - "${ZRZUR_VOICE_TCP_PORT:-7881}:${ZRZUR_VOICE_TCP_PORT:-7881}"
+      - "${ZRZUR_VOICE_UDP_PORTS:-50000-50100}:${ZRZUR_VOICE_UDP_PORTS:-50000-50100}/udp"
     restart: always
     volumes:
       - type: bind
@@ -240,5 +262,6 @@ services:
   # Web App
   web:
     image: ghcr.io/zrzur/web:${ZRZUR_WEB_TAG:-stable}
+    platform: ${ZRZUR_PLATFORM:-}
     restart: always
     env_file: .env.web

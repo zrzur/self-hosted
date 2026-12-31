@@ -5,7 +5,7 @@
 
 <h1 align="center">Zrzur Self-hosted</h1>
 
-<p align="center">Run your own Zrzur server with Docker Compose.</p>
+<p align="center">Your own chat server for friends. One command, your machine.</p>
 
 <p align="center">
   <a href="https://github.com/zrzur/self-hosted/releases/latest"><img src="https://img.shields.io/github/v/release/zrzur/self-hosted?label=release" alt="Latest release"></a>
@@ -23,75 +23,93 @@
   <a href="https://github.com/zrzur">All projects</a>
 </p>
 
-## What is this
-
-Everything needed to run your own [Zrzur](https://zrzur.com) instance with Docker Compose: the services of the [backend](https://github.com/zrzur/backend), the [web app](https://github.com/zrzur/web), storage, the reverse proxy and LiveKit for voice. The [desktop app](https://github.com/zrzur/native) can be pointed at your API address (`zrzur --api https://chat.example.com/api` or the `ZRZUR_API` variable), and bots built with [sdk-js](https://github.com/zrzur/sdk-js) take your API address as an option.
-
-## Features
-
-- One `compose.yml` for the whole stack: API, events, files, link previews, GIFs, push, cleanup, voice and the web app
-- MongoDB, Valkey (Redis), RabbitMQ and MinIO as data services
-- Caddy as the reverse proxy, with TLS for your domain
-- LiveKit for voice and video
-- `generate_config.sh` creates the configuration and every key for your domain
-- `compose.local.yml` for the data services only, for local development
-- `production/` holds the files of the official zrzur.com servers, as a reference
-
-## Getting started
-
-Needs Git, Bash and Docker.
+Group chat for friends and communities, on a machine that belongs to you: servers with text and voice channels, roles, screen sharing, files, polls, events and bots, in the browser and as a desktop app. Accounts, messages and files stay with you.
 
 ```bash
-git clone https://github.com/zrzur/self-hosted.git
-cd self-hosted
-./generate_config.sh your.domain
-docker compose config --quiet
-docker compose up -d
+curl -fsSL https://raw.githubusercontent.com/zrzur/self-hosted/main/install.sh | bash
 ```
 
-**Full guide:** [docs/self-hosting.md](./docs/self-hosting.md) covers DNS, ports, the captcha, email, updates, backups, security and troubleshooting.
+It needs Docker and Git. It asks who should reach your server, makes every password and key, starts everything and tells you the address to open. The first account can become the owner. Run it again at any time: it checks, repairs and loses nothing.
 
-The application images (`ghcr.io/zrzur/*`) are public and built from the public source of [zrzur/backend](https://github.com/zrzur/backend) and [zrzur/web](https://github.com/zrzur/web). By default the stack runs the latest release (`stable`); pin one with `ZRZUR_BACKEND_TAG` and `ZRZUR_WEB_TAG`. CI starts this whole stack on every change and signs up, signs in, makes a server and sends a message.
+## What you should know first
 
-The data services alone, for local development:
+- **Try it on your own computer first.** That needs no domain and no other account, only the command above and the answer 1.
+- **For friends on the internet** you need a domain, an x86-64 server with about 2 GB of memory, and today also a free Cloudflare account for the sign-up captcha: the server refuses to start on a public address without it. Your domain does not have to be at Cloudflare.
+- **No Raspberry Pi yet.** Everything Zrzur builds on exists for ARM, but Zrzur's own images are built for x86-64 only.
+- **It is not the smallest.** Zrzur is made of 14 services with a real database and takes about 450 MB at rest. Servers made as one program with SQLite say they need around 100 MB.
+- **Phones** use the browser. The desktop app connects to your server when you start it with your address (`zrzur --api https://chat.example.com/api`); there is no field for it on the sign-in page yet.
+- **You look after it.** Backups, updates and the rules of your country are yours. Nobody at Zrzur can see into your server or get your data back.
 
-```bash
-docker compose -f compose.yml -f compose.local.yml up -d
-```
+## Numbers
 
-### Before anyone else can reach the server
+Measured on one computer (Docker Desktop, 10 cores, server 27.0.2, app 27.0.3), five minutes after the start, with one account and nobody connected. How, and every service: [docs/requirements.md](./docs/requirements.md).
 
-- `./generate_config.sh` creates every password and key in `secrets.env`: MongoDB, Valkey and RabbitMQ passwords, the MinIO login, the file encryption key, the VAPID key pair, the LiveKit key and secret and the link preview keys. **Keep that file private and back it up.**
-- Sign-up needs your own Cloudflare Turnstile keys; the script asks for them.
-- The databases publish no ports and stay on the internal Docker network.
-- Set your real domain and TLS yourself. The localhost values are for local testing only.
+| | Before | Now, small size | Now, full size |
+| --- | --- | --- | --- |
+| Memory of all programs at rest | 485 MB | 445 MB | 463 MB |
+| Ports to open for voice | 102 | 2 | 2 |
+| Steps from nothing to the sign-up page, own computer | did not start | 1 command, 1 question | the same |
 
-## Configuration
+At rest the difference is small. The small size is there to keep the database of a busy server from taking half of the memory; that growth has not been measured yet. New installations use it and it has the same features; `./zrzur size full` removes the limits.
 
-`./generate_config.sh your.domain` writes the configuration next to `compose.yml`:
+## Everyday commands
 
-| File | What it holds |
+Run them in the folder of your server (`~/zrzur`).
+
+| Command | What it does |
 | --- | --- |
-| `Revolt.toml` | The backend's settings: hosts, database, storage, mail, voice and features. The full list of settings and their defaults is in [`crates/core/config/Revolt.toml`](https://github.com/zrzur/backend/blob/main/crates/core/config/Revolt.toml) of the backend. |
-| `livekit.yml` | The LiveKit voice server |
-| `.env.web` | The host name for the proxy and the web app's addresses |
-| `secrets.env` | The generated keys. Start from [`secrets.env.example`](./secrets.env.example) to bring your own. |
+| `./zrzur status` | Address, version, what runs, memory, last backup |
+| `./zrzur doctor` | Looks for problems and says how to fix each one |
+| `./zrzur update` | Makes a backup, then gets the newest version |
+| `./zrzur rollback` | Back to the version and the data before the update |
+| `./zrzur backup` | Saves everything into one file |
+| `./zrzur restore FILE` | Puts it back, here or on a new machine |
+| `./zrzur logs api` | What a service says |
+| `./zrzur invite` | A code for one new account while sign-up is closed |
+| `./zrzur stop`, `start` | Stops and starts everything |
+| `./zrzur uninstall` | Removes the containers and keeps your data |
 
-Run it again with `--overwrite` to replace the configuration: it keeps the keys in `secrets.env`, renames the old files to `*.old`, and refuses when `secrets.env` is missing, so stored files stay readable. Pin the image versions with `ZRZUR_BACKEND_TAG` and `ZRZUR_WEB_TAG`.
+`./zrzur help` lists the rest.
+
+## Backups
+
+`./zrzur backup` writes one file into `backups/` with the database, the uploaded files, the configuration and the keys. Whoever has it can read everything, so keep it private, and keep a copy on another machine. On a new machine, `./zrzur restore FILE` is all it takes. Every night at four, keeping two weeks:
+
+```cron
+0 4 * * * cd ~/zrzur && ./zrzur backup --keep 14
+```
+
+## Moving from Discord
+
+1. In Discord, open **Server Settings › Server Templates**, make a template and copy its link.
+2. In Zrzur, make a server and choose to copy your channels and roles from Discord. Paste the link.
+3. Create a code for each friend with `./zrzur invite` and send it with your address.
+
+Channels, categories and roles come over. Messages, members and bots do not: Discord's templates do not contain them.
+
+## More
+
+- [docs/self-hosting.md](./docs/self-hosting.md): the full guide with domain, ports, captcha, email, your own reverse proxy, your own network, relay, updates, security and troubleshooting
+- [docs/requirements.md](./docs/requirements.md): memory, processors, systems and what each service is for
+- Bots made with [sdk-js](https://github.com/zrzur/sdk-js) take your API address as an option.
+- The images (`ghcr.io/zrzur/*`) are public and built from the public source of [backend](https://github.com/zrzur/backend) and [web](https://github.com/zrzur/web). CI starts this whole stack on every change, signs up, makes a server and sends a message.
 
 ## What is where
 
 | Folder or file | What it is |
 | --- | --- |
+| [`install.sh`](./install.sh) | What the one command runs: gets this repository and starts `./zrzur install` |
+| [`zrzur`](./zrzur) | Every command for your server |
 | [`compose.yml`](./compose.yml) | The whole stack |
+| [`compose.small.yml`](./compose.small.yml), [`compose.volumes.yml`](./compose.volumes.yml), [`compose.relay.yml`](./compose.relay.yml) | The small size, storage for Windows and macOS, and the relay; `./zrzur` adds them |
 | [`compose.local.yml`](./compose.local.yml) | The data services only |
 | [`Caddyfile`](./Caddyfile) | Reverse proxy |
-| [`generate_config.sh`](./generate_config.sh) | Creates the configuration and the keys |
+| [`generate_config.sh`](./generate_config.sh) | Creates the configuration and the keys (`./zrzur install` runs it) |
 | [`secrets.env.example`](./secrets.env.example) | The names of the secrets, with no values |
 | [`docs/`](./docs) | The [full self-hosting guide](./docs/self-hosting.md), licences, changes and releases |
 | [`migrations/`](./migrations) | Steps for updating an old database |
 | [`production/`](./production) | The stack of the official zrzur.com servers ([README](./production/README.md)) |
-| [`scripts/`](./scripts) | Checks of the proxy rules and of published files |
+| [`scripts/`](./scripts) | Checks of the proxy rules, of a running server and of published files |
 | [`.github/`](./.github) | Checks that run on GitHub, how to contribute, and how to report a security problem |
 | [`RELEASE.json`](./RELEASE.json) | The version of this source |
 | [`PUBLIC_SOURCE_MANIFEST.json`](./PUBLIC_SOURCE_MANIFEST.json) | The list of reviewed files; `scripts/publication_guard.py` checks it |

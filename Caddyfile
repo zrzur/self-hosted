@@ -8,6 +8,9 @@
 }
 
 {$HOSTNAME} {
+	# "tls internal" for a name on your own network; empty everywhere else
+	{$CADDY_TLS}
+
 	# Browsers use HTTPS only from now on (HSTS; ignored on plain http). On a
 	# domain you only try things on, set HSTS_MAX_AGE=0. nosniff and the
 	# referrer rule for the API's JSON too (the web container sends its own).

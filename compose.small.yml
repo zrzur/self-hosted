@@ -1,0 +1,47 @@
+# The small size, for a group of friends: the same features, less memory.
+# ./zrzur turns it on for new installations; "./zrzur size full" turns it off.
+# Measured numbers: docs/requirements.md.
+services:
+  database:
+    # MongoDB takes half of the machine's memory for its cache unless told
+    # otherwise. The background thread gives freed memory back.
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--setParameter", "diagnosticDataCollectionEnabled=false", "--setParameter", "tcmallocEnableBackgroundThread=true"]
+
+  rabbit:
+    environment:
+      # one scheduler, and no busy waiting while there is nothing to do
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 1:1 +SDcpu 1:1 +SDio 1 +sbwt none +sbwtdcpu none +sbwtdio none"
+    # without the metrics page nobody reads here
+    configs:
+      - source: rabbit-plugins
+        target: /etc/rabbitmq/enabled_plugins
+
+  minio:
+    environment:
+      GOMAXPROCS: "2"
+      GOMEMLIMIT: 64MiB
+      GOGC: "50"
+      MINIO_BROWSER: "off"
+
+  livekit:
+    environment:
+      GOGC: "50"
+
+  api:
+    environment:
+      # one worker per processor core otherwise, each with its own memory
+      ROCKET_WORKERS: "2"
+      MALLOC_TRIM_THRESHOLD_: "131072"
+      MALLOC_MMAP_THRESHOLD_: "131072"
+
+  web:
+    # what "npm start" runs, without npm staying in memory next to it
+    command: ["sh", "-c", "if [ -f inject.js ] && [ -f server.js ]; then node inject.js && exec node --max-semi-space-size=1 server.js dist_injected; else exec npm start; fi"]
+
+  # Only answers with a Tenor key. "./zrzur gifs on" starts it.
+  gifbox:
+    profiles: ["gifs"]
+
+configs:
+  rabbit-plugins:
+    content: "[]."

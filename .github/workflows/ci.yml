@@ -48,6 +48,46 @@ jobs:
           docker compose -f compose.yml config --quiet
           ZRZUR_BACKEND_TAG=ci ZRZUR_WEB_TAG=ci docker compose -f production/compose.yml config --quiet
 
+  installer:
+    name: The installer, from nothing to a restored backup
+    # One command on an empty machine, an account, a message and a file; then a
+    # backup, everything deleted, and the backup put back.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shell scripts
+        run: shellcheck -S warning zrzur install.sh generate_config.sh scripts/test-zrzur.sh
+      - name: Who can sign up, and who can read the keys
+        run: bash scripts/test-zrzur.sh
+      - name: Install
+        run: ./zrzur install --local --yes
+      - name: Use it
+        run: |
+          url=$(sed -n 's/^app = "\(.*\)"$/\1/p' Revolt.toml)
+          echo "URL=$url" >> "$GITHUB_ENV"
+          python3 scripts/try-server.py write "$url" "$RUNNER_TEMP/state.json"
+          python3 scripts/try-server.py twofactor "$url" "$RUNNER_TEMP/state.json"
+          ./zrzur owner
+          ./zrzur doctor
+          ./zrzur status
+      - name: Backup, delete, restore
+        run: |
+          ./zrzur backup
+          ./zrzur uninstall --delete-data --yes
+          ./zrzur restore backups/zrzur-*.tar
+          python3 scripts/try-server.py read "$URL" "$RUNNER_TEMP/state.json"
+      - name: Logs of a failed run
+        if: failure()
+        run: |
+          docker compose ps -a
+          ./zrzur logs | tail -200
+      - name: Stop
+        if: always()
+        run: ./zrzur uninstall --delete-data --yes || true
+
   edge:
     name: Edge rules answer as written
     runs-on: ubuntu-latest
