@@ -955,11 +955,20 @@ cmd_restore() {
 
 # ----- update -----
 
+published() { docker manifest inspect "ghcr.io/zrzur/$1:$2" >/dev/null 2>&1; }
 cmd_update() {
     need_install; need_docker
-    local want="" have web file
-    while [ $# -gt 0 ]; do case "$1" in --yes|-y) ASSUME_YES=1 ;; *) want=$1 ;; esac; shift; done
-    case "$want" in *[!A-Za-z0-9.-]*) die "\"$want\" is not a version." ;; esac
+    local want="" want_web="" have web file
+    while [ $# -gt 0 ]; do
+        case "$1" in --yes|-y) ASSUME_YES=1 ;; *) if [ -z "$want" ]; then want=$1; else want_web=$1; fi ;; esac
+        shift
+    done
+    case "$want$want_web" in *[!A-Za-z0-9.-]*) die "\"$want $want_web\" is not a version." ;; esac
+    if [ -n "$want" ] && [ "$want" != stable ]; then
+        # looked up before anything is touched
+        published api "$want" || die "version $want does not exist, or ghcr.io cannot be reached." "Released versions: https://github.com/zrzur/backend/releases"
+        published web "${want_web:-$want}" || die "the app has no version ${want_web:-$want}; it is sometimes numbered differently." "Name both: ./zrzur update $want APP-VERSION (https://github.com/zrzur/web/releases)"
+    fi
     have=$(image_version api); web=$(image_version web)
     say "Now: version ${have:-unknown}. What is new: https://github.com/zrzur/self-hosted/releases"
     step "Backup"
@@ -977,14 +986,14 @@ cmd_update() {
     elif git pull --ff-only --quiet 2>/dev/null; then ok "up to date"
     else note "git pull did not work (no connection, or a branch without a remote); only the images are updated."; fi
     # the script itself may be a new one now
-    exec bash ./zrzur _update "$want"
+    exec bash ./zrzur _update "$want" "$want_web"
 }
 
 after_pull() {
-    local want=${1:-} pinned log
-    pinned=$(env_get ZRZUR_BACKEND_TAG)
+    local want=${1:-} want_web=${2:-${1:-}} pinned pinned_web log
+    pinned=$(env_get ZRZUR_BACKEND_TAG); pinned_web=$(env_get ZRZUR_WEB_TAG)
     if [ "$want" = stable ]; then env_unset ZRZUR_BACKEND_TAG; env_unset ZRZUR_WEB_TAG
-    elif [ -n "$want" ]; then env_set ZRZUR_BACKEND_TAG "$want"; env_set ZRZUR_WEB_TAG "$want"
+    elif [ -n "$want" ]; then env_set ZRZUR_BACKEND_TAG "$want"; env_set ZRZUR_WEB_TAG "$want_web"
     elif [ -n "$pinned" ]; then note "you stay on version $pinned, as set in .env. For the newest: ./zrzur update stable"; fi
     step "New version"
     repair
@@ -993,7 +1002,8 @@ after_pull() {
     if ! docker compose pull > "$log" 2>&1; then
         explain "$log"; rm -f "$log"
         if [ -n "$want" ]; then
-            if [ -n "$pinned" ]; then env_set ZRZUR_BACKEND_TAG "$pinned"; env_set ZRZUR_WEB_TAG "$pinned"; else env_unset ZRZUR_BACKEND_TAG; env_unset ZRZUR_WEB_TAG; fi
+            if [ -n "$pinned" ]; then env_set ZRZUR_BACKEND_TAG "$pinned"; else env_unset ZRZUR_BACKEND_TAG; fi
+            if [ -n "$pinned_web" ]; then env_set ZRZUR_WEB_TAG "$pinned_web"; else env_unset ZRZUR_WEB_TAG; fi
         fi
         die "the new images could not be downloaded. The old version still runs."
     fi

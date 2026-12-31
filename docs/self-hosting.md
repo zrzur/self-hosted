@@ -168,7 +168,7 @@ It makes a backup, gets the new version of this folder and of the images, starts
 
 If something is wrong with the new version, `./zrzur rollback` brings back the version and the data from before the update. What was written in between is lost, so do not wait for days.
 
-`./zrzur update 27.0.0` goes to one version and stays there; `./zrzur update stable` follows the newest again.
+`./zrzur update 27.0.0` goes to one version and stays there. When the app has another number than the server, name both: `./zrzur update 27.0.2 27.0.3`. `./zrzur update stable` follows the newest again.
 
 ## Backups and restore
 
