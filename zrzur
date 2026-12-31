@@ -407,7 +407,7 @@ wait_for_owner() {
         say "You can chat already. For the admin page there is one more step:"
         say "  $TWO_FACTOR_TEXT."
         say "This window notices it and makes you the owner. Or do it later: ./zrzur owner"
-        for i in $(seq 400); do has_two_factor "$id" && break; sleep 4; done
+        for _ in $(seq 400); do has_two_factor "$id" && break; sleep 4; done
     fi
     has_two_factor "$id" && grant_owner "$id" "$name"
     return 0
@@ -923,7 +923,9 @@ restore() { # file, version to pin (may be empty)
     say "Database..."
     docker compose up -d database >/dev/null 2>&1
     wait_for_database || die "the database does not start." "See: ./zrzur logs database"
-    docker compose exec -T database sh -c 'mongorestore --quiet --archive --gzip --drop -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' < "$b/database.archive.gz" \
+    # without MongoDB's own accounts: the container made them from secrets.env,
+    # and replacing them would end the very session that restores
+    docker compose exec -T database sh -c 'mongorestore --quiet --archive --gzip --drop --nsExclude "admin.*" -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' < "$b/database.archive.gz" \
         || die "the database could not be restored; run the same command again."
     rm -rf "$work"; trap - EXIT
     bring_up && wait_until_up
