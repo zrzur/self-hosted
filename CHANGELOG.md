@@ -11,6 +11,7 @@ This repository holds the compose files and settings; the features themselves sh
 - One command sets up a server: `curl -fsSL https://raw.githubusercontent.com/zrzur/self-hosted/main/install.sh | bash`. It asks whether the server is for this computer, your own network or the internet, makes every key, starts everything, waits until it answers and says what to do when something is in the way (a used port, a domain that points elsewhere, no Docker, too little memory, a processor without AVX or an ARM one).
 - `./zrzur`: status, doctor, logs, update with a backup before it, rollback, backup, restore, owner, sign-up, invite codes, relay, size, start, stop and uninstall in one place. Most of it works on existing installations too.
 - A server for this computer only needs no captcha, no domain and no certificate.
+- A server on the internet needs no captcha as long as sign-up is closed, which is how it starts: people come in with a code from `./zrzur invite`. `./zrzur signup open` asks for the captcha keys. Needs a backend newer than 27.0.2.
 - A small size for a group of friends (`compose.small.yml`), used by new installations. Measured numbers are in `docs/requirements.md`.
 - A relay (TURN) for friends whose network blocks the voice port: `./zrzur relay on`.
 - On Windows and macOS the data is kept in Docker volumes; MongoDB hung on a folder shared from Windows.

@@ -34,7 +34,7 @@ It needs Docker and Git. It asks who should reach your server, makes every passw
 ## What you should know first
 
 - **Try it on your own computer first.** That needs no domain and no other account, only the command above and the answer 1.
-- **For friends on the internet** you need a domain, an x86-64 server with about 2 GB of memory, and today also a free Cloudflare account for the sign-up captcha: the server refuses to start on a public address without it. Your domain does not have to be at Cloudflare.
+- **For friends on the internet** you need a domain and an x86-64 server with about 2 GB of memory. People come in with a code from you. Only if everybody may create an account you also need a free Cloudflare account for the sign-up captcha.
 - **No Raspberry Pi yet.** Everything Zrzur builds on exists for ARM, but Zrzur's own images are built for x86-64 only.
 - **It is not the smallest.** Zrzur is made of 14 services with a real database and takes about 450 MB at rest. Servers made as one program with SQLite say they need around 100 MB.
 - **Phones** use the browser. The desktop app connects to your server when you start it with your address (`zrzur --api https://chat.example.com/api`); there is no field for it on the sign-in page yet.
