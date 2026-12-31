@@ -316,6 +316,13 @@ bring_up() {
 
 # ----- is it up? -----
 
+# Where HTTPS is on this machine; a compose.override.yml may have moved it
+https_here() {
+    local at; at=$(docker compose port caddy 443 2>/dev/null | head -n 1 | tr -d '\r')
+    case "$at" in "") at=127.0.0.1:443 ;; 0.0.0.0:*|"[::]:"*) at=127.0.0.1:${at##*:} ;; esac
+    echo "$at"
+}
+
 # Ask this machine itself, whatever DNS and the router do. More curl options
 # may follow the path.
 probe() { # path
@@ -324,7 +331,7 @@ probe() { # path
     case "$(mode)" in
         local) curl -fsS --max-time 8 "$@" "$(address)$path" ;;
         proxy) curl -fsS --max-time 8 -H "Host: $name" "$@" "http://$(docker compose port caddy 80 2>/dev/null)$path" ;;
-        *)     curl -fsSk --max-time 8 --resolve "$name:443:127.0.0.1" "$@" "https://$name$path" ;;
+        *)     curl -fsSk --max-time 8 --connect-to "$name:443:$(https_here)" "$@" "https://$name$path" ;;
     esac 2>/dev/null
 }
 api_version() { probe /api/ | sed -n 's/^{"zrzur":"\([^"]*\)".*/\1/p'; }
@@ -343,7 +350,7 @@ wait_until_up() {
     return 1
 }
 
-certificate_ok() { curl -fsS --max-time 8 --resolve "$(domain_name):443:127.0.0.1" "$(address)/api/" >/dev/null 2>&1; }
+certificate_ok() { curl -fsS --max-time 8 --connect-to "$(domain_name):443:$(https_here)" "$(address)/api/" >/dev/null 2>&1; }
 
 # ----- database -----
 
@@ -743,7 +750,7 @@ http_code() {
     case "$(mode)" in
         local) code=$(curl -si --max-time $limit "$@" "$(address)$path") ;;
         proxy) code=$(curl -si --max-time $limit "$@" -H "Host: $name" "http://$(docker compose port caddy 80 2>/dev/null)$path") ;;
-        *)     code=$(curl -ski --max-time $limit --resolve "$name:443:127.0.0.1" "$@" "https://$name$path") ;;
+        *)     code=$(curl -ski --max-time $limit --connect-to "$name:443:$(https_here)" "$@" "https://$name$path") ;;
     esac 2>/dev/null
     code=$(printf '%s\n' "$code" | tr -d '\0' | sed -n '1s/^HTTP[^ ]* \([0-9]*\).*/\1/p')
     echo "${code:-000}"
