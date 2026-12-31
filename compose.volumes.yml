@@ -1,0 +1,28 @@
+# Data in Docker volumes instead of ./data. Windows and macOS need it: MongoDB
+# cannot keep its files in a folder shared from there. ./zrzur adds this file on
+# those systems by itself.
+services:
+  database:
+    volumes:
+      - db:/data/db
+  redis:
+    volumes:
+      - redis:/data
+  rabbit:
+    volumes:
+      - rabbit:/var/lib/rabbitmq
+  minio:
+    volumes:
+      - minio:/data
+  caddy:
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db:
+  redis:
+  rabbit:
+  minio:
+  caddy-data:
+  caddy-config:

@@ -8,6 +8,8 @@ Size of the change against that commit, before publication cleaning: 43 files ch
 
 - Images, hosts and defaults changed to Zrzur; upstream images removed; versions pinned.
 - Added `compose.local.yml`, `production/` deployment scripts and edge checks.
+- 2026-12-31: one-command installer (`install.sh`, `zrzur`), the small size, the relay, storage in
+  Docker volumes, lighter health checks, one voice port for new installations.
 
 Individual files generally carry no upstream header, so this file is the record of changes.
 Git history was not carried over; this repository starts with a single initial commit.

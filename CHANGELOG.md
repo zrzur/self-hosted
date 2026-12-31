@@ -6,9 +6,29 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+### Added
+
+- One command sets up a server: `curl -fsSL https://raw.githubusercontent.com/zrzur/self-hosted/main/install.sh | bash`. It asks whether the server is for this computer, your own network or the internet, makes every key, starts everything, waits until it answers and says what to do when something is in the way (a used port, a domain that points elsewhere, no Docker, too little memory, a processor without AVX or an ARM one).
+- `./zrzur`: status, doctor, logs, update with a backup before it, rollback, backup, restore, owner, sign-up, invite codes, relay, size, start, stop and uninstall in one place. Most of it works on existing installations too.
+- A server for this computer only needs no captcha, no domain and no certificate.
+- A small size for a group of friends (`compose.small.yml`), used by new installations. Measured numbers are in `docs/requirements.md`.
+- A relay (TURN) for friends whose network blocks the voice port: `./zrzur relay on`.
+- On Windows and macOS the data is kept in Docker volumes; MongoDB hung on a folder shared from Windows.
+- CI installs a server with the one command, uses it, deletes it and restores it from its backup.
+
 ### Changed
 
+- New installations use one UDP port for voice (7882) instead of a hundred. Existing ones keep UDP 50000-50100, also when the configuration is written again.
+- New installations have the finished functions switched on, as on zrzur.com: webhooks, forwarding, polls, events, reminders, activity, encrypted direct messages and calls, spam folders. Existing ones do not change until the configuration is written again.
+- Set up with `./zrzur`, a server that others can reach starts with closed sign-up; `./zrzur invite` makes a code. A server with open sign-up is told so at every install, update and restore.
+- The health checks of MongoDB and RabbitMQ look at the port instead of starting `mongosh` and a second Erlang every ten seconds, and a slow first start has more time.
+- `generate_config.sh` keeps your own lines in `.env`, such as pinned versions. `--repair` adds missing keys and changes nothing else.
 - The repository's front page is shorter and its README says what is where: documents are in `docs/`, how to contribute and the security policy in `.github/`. Nothing you run has moved.
+
+### Fixed
+
+- After RabbitMQ was replaced, read states and notifications stopped until the API was restarted by hand. The services that use it now restart with it.
+- The admin page works on your own address.
 
 ## [27.0.0] - 2026-12-19
 
