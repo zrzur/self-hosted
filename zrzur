@@ -406,7 +406,7 @@ wait_for_owner() {
         return 0
     fi
     say "Create your account there now. This window waits for it (Ctrl+C is fine, nothing is lost)."
-    for i in $(seq 400); do line=$(first_account); [ -n "$line" ] && break; sleep 4; done
+    for _ in $(seq 400); do line=$(first_account); [ -n "$line" ] && break; sleep 4; done
     [ -n "$line" ] || { say "Nobody signed up. Later: ./zrzur owner"; return 0; }
     id=${line%% *}; name=${line#* }
     confirm "The first account is \"$name\". Is that you?" y || { say "Then name the owner yourself: ./zrzur owner NAME"; return 0; }
