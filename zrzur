@@ -400,7 +400,7 @@ cmd_owner() {
 # After the first start: the first account belongs to the person at this keyboard
 wait_for_owner() {
     [ -z "$(env_get ZRZUR_OWNER)" ] || return 0
-    local line id name i
+    local line id name
     if ! interactive; then
         say "Then make the first account the owner: ./zrzur owner"
         return 0
