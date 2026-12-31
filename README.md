@@ -31,8 +31,6 @@ curl -fsSL https://raw.githubusercontent.com/zrzur/self-hosted/main/install.sh |
 
 It needs Docker and Git. It asks who should reach your server, makes every password and key, starts everything and tells you the address to open. The first account can become the owner. Run it again at any time: it checks, repairs and loses nothing.
 
-<!-- One picture of a server in use goes here: docs/images/server.png -->
-
 ## What you should know first
 
 - **Try it on your own computer first.** That needs no domain and no other account, only the command above and the answer 1.
@@ -40,7 +38,7 @@ It needs Docker and Git. It asks who should reach your server, makes every passw
 - **No Raspberry Pi yet.** Everything Zrzur builds on exists for ARM, but Zrzur's own images are built for x86-64 only.
 - **It is not the smallest.** Zrzur is made of 14 services with a real database and takes about 450 MB at rest. Servers made as one program with SQLite say they need around 100 MB.
 - **Phones** use the browser. The desktop app connects to your server when you start it with your address (`zrzur --api https://chat.example.com/api`); there is no field for it on the sign-in page yet.
-- Zrzur is a young project made by volunteers. There is no company behind it that repairs your server at night, so make backups.
+- **You look after it.** Backups, updates and the rules of your country are yours. Nobody at Zrzur can see into your server or get your data back.
 
 ## Numbers
 
