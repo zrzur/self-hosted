@@ -990,6 +990,8 @@ cmd_uninstall() {
         return 0
     fi
     confirm_word delete "Every account, message and file of $(address) is deleted for good, and the keys. Backups in backups/ stay."
+    docker compose --profile gifs down --remove-orphans >/dev/null 2>&1
+    # made again without starting: this is how their data is reached
     docker compose create database redis rabbit minio >/dev/null 2>&1
     wipe_data || die "the data could not be deleted completely; run this again."
     docker compose --profile gifs down --volumes --remove-orphans || exit 1
