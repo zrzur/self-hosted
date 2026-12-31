@@ -500,8 +500,7 @@ cmd_install() {
     bring_up || exit 1
     wait_until_up || exit 1
     if [ "$(mode)" = domain ] && ! certificate_ok; then
-        local i
-        for i in 1 2 3 4 5 6; do sleep 5; certificate_ok && break; done
+        for _ in 1 2 3 4 5 6; do sleep 5; certificate_ok && break; done
         certificate_ok || { note "there is no valid certificate yet. It needs DNS and ports 80 and 443 from the internet."
                             hint "Caddy tries again by itself. See: ./zrzur doctor"; }
     fi

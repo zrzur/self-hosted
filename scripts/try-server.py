@@ -8,6 +8,7 @@
 "write" invents an account and keeps it in state.json; "read" signs in with it
 and checks that the message and the file are still there (after an update or a
 restore); "twofactor" switches on the authenticator app of that account.
+ZRZUR_INVITE holds the code when sign-up is closed.
 For a server without a captcha (this computer) or with ZRZUR_ALLOW_EXAMPLE_SECRETS.
 """
 import base64, hashlib, hmac, json, os, secrets, ssl, struct, sys, time, urllib.request, uuid
@@ -61,7 +62,7 @@ if action == 'write':
     state = {'email': f'try-{secrets.token_hex(4)}@example.org', 'password': 'Try-' + secrets.token_hex(12),
              'name': 'try' + secrets.token_hex(3), 'text': 'hello ' + secrets.token_hex(8)}
     call('POST', '/api/auth/account/create', {'email': state['email'], 'password': state['password'],
-         'captcha': 'XXXX.DUMMY.TOKEN.XXXX', 'birth_month': '2000-01'})
+         'captcha': 'XXXX.DUMMY.TOKEN.XXXX', 'birth_month': '2000-01', 'invite': os.environ.get('ZRZUR_INVITE')})
     session = sign_in(state)
     call('POST', '/api/onboard/complete', {'username': state['name']}, session)
     server = call('POST', '/api/servers/create', {'name': 'Try'}, session)
