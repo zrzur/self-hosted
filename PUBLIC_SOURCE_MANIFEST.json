@@ -286,8 +286,8 @@
     },
     {
       "path": "zrzur",
-      "sha256": "a1d45b3078fd6fcee3606f4249c5174b7bbc05316650a79dacc4ddeb72e6bbd6",
-      "bytes": 56361,
+      "sha256": "fc6dcadc09d9c88aa05098d10f525dd9d4c41c6a7c7546ae56e4a47142d09712",
+      "bytes": 56337,
       "category": "product-source-or-build-manifest"
     }
   ],
