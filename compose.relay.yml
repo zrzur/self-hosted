@@ -1,0 +1,6 @@
+# The relay (TURN) inside LiveKit, for friends whose network blocks the voice
+# port. "./zrzur relay on" adds this file and switches it on in livekit.yml.
+services:
+  livekit:
+    ports:
+      - "3478:3478/udp"

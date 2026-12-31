@@ -3,11 +3,17 @@
 set -e
 SECRETS_FOUND=0
 IS_OVERWRITING=0
+IS_REPAIRING=0
 DOMAIN=
 VIDEO_ENABLED=
+# Set by ./zrzur: domain, proxy, local (this computer only) or network (a .test
+# name on your own network). Empty: this script is run by hand and asks.
+MODE=${ZRZUR_MODE:-}
 
 usage() {
-    echo "Usage: ./generate_config.sh [--overwrite] DOMAIN"
+    echo "Usage: ./generate_config.sh [--overwrite | --repair] DOMAIN"
+    echo "  --overwrite  write the configuration again (secrets.env is kept)"
+    echo "  --repair     add only the secrets that are missing, change nothing else"
     exit 1
 }
 
@@ -15,6 +21,14 @@ usage() {
 # other account on the machine can read them between creation and a later chmod.
 private_file() {
     (umask 077 && : > "$1") && chmod 600 "$1"
+}
+
+# Write KEY=VALUE into .env and keep every other line (pinned versions, your own settings)
+set_env() {
+    touch .env
+    { grep -v "^$1=" .env || true; } > .env.new
+    printf '%s=%s\n' "$1" "$2" >> .env.new
+    mv .env.new .env
 }
 
 loadSecrets() {
@@ -31,14 +45,14 @@ if [[ $# -eq 1 ]]; then
     fi
     DOMAIN=$1
 elif [[ $# -eq 2 ]]; then
-    if [[ $1 != --overwrite ]]; then
+    if [[ $1 != --overwrite && $1 != --repair ]]; then
         usage
     fi
     if [[ $2 = --* ]]; then
         usage
     fi
     DOMAIN=$2
-    IS_OVERWRITING=1
+    if [[ $1 = --repair ]]; then IS_REPAIRING=1; else IS_OVERWRITING=1; fi
 else
     usage
 fi
@@ -47,7 +61,12 @@ if test -f "secrets.env"; then
     loadSecrets
 fi
 
-if test -f "Revolt.toml"; then
+if [[ $IS_REPAIRING -eq 1 ]] && { ! test -f Revolt.toml || ! test -f secrets.env; }; then
+    echo "Nothing to repair: Revolt.toml or secrets.env is missing. Restore them from a backup, or run this script without --repair."
+    exit 1
+fi
+
+if test -f "Revolt.toml" && [[ $IS_REPAIRING -eq 0 ]]; then
     if [[ $IS_OVERWRITING -eq 1 ]]; then
         if [ "$SECRETS_FOUND" -eq "0" ]; then
             echo "Overwrite flag passed, but secrets.env not found. This script will refuse to execute an overwrite without secrets.env."
@@ -60,8 +79,10 @@ if test -f "Revolt.toml"; then
         mv Revolt.toml Revolt.toml.old || true
         echo "Renaming livekit.yml to livekit.yml.old"
         mv livekit.yml livekit.yml.old || true
-        echo "Renaming compose.override.yml to compose.override.yml.old"
-        mv compose.override.yml compose.override.yml.old || true
+        if [ -z "$MODE" ]; then
+            echo "Renaming compose.override.yml to compose.override.yml.old"
+            mv compose.override.yml compose.override.yml.old || true
+        fi
         echo "Renaming .env.web to .env.web.old"
         mv .env.web .env.web.old || true
     else
@@ -109,14 +130,10 @@ if [ "${REVOLT__FILES__S3__ACCESS_KEY_ID:-}" = "" ] || [ "${REVOLT__FILES__S3__S
     echo "Generating MinIO credentials..."
     MINIO_USER="zrzur$(random_token 12)"
     MINIO_SECRET="$(random_token 48)"
-    printf "MINIO_ROOT_USER='%s'
-" "$MINIO_USER" >> secrets.env
-    printf "MINIO_ROOT_PASSWORD='%s'
-" "$MINIO_SECRET" >> secrets.env
-    printf "REVOLT__FILES__S3__ACCESS_KEY_ID='%s'
-" "$MINIO_USER" >> secrets.env
-    printf "REVOLT__FILES__S3__SECRET_ACCESS_KEY='%s'
-" "$MINIO_SECRET" >> secrets.env
+    printf "MINIO_ROOT_USER='%s'\n" "$MINIO_USER" >> secrets.env
+    printf "MINIO_ROOT_PASSWORD='%s'\n" "$MINIO_SECRET" >> secrets.env
+    printf "REVOLT__FILES__S3__ACCESS_KEY_ID='%s'\n" "$MINIO_USER" >> secrets.env
+    printf "REVOLT__FILES__S3__SECRET_ACCESS_KEY='%s'\n" "$MINIO_SECRET" >> secrets.env
     loadSecrets
 fi
 
@@ -152,33 +169,37 @@ fi
 # The link proxy refuses to sign tickets without this key; an empty key stays off
 if [ "${REVOLT__JANUARY__PROXY_KEY:-}" = "" ]; then
     echo "Generating the link proxy key..."
-    printf "REVOLT__JANUARY__PROXY_KEY='%s'
-" "$(random_token 64)" >> secrets.env
+    printf "REVOLT__JANUARY__PROXY_KEY='%s'\n" "$(random_token 64)" >> secrets.env
     loadSecrets
 fi
 
 # The link preview service answers our own API only, with this key (required)
 if [ "${REVOLT__JANUARY__EMBED_KEY:-}" = "" ]; then
     echo "Generating the link preview key..."
-    printf "REVOLT__JANUARY__EMBED_KEY='%s'
-" "$(random_token 64)" >> secrets.env
+    printf "REVOLT__JANUARY__EMBED_KEY='%s'\n" "$(random_token 64)" >> secrets.env
     loadSecrets
 fi
 
 # Sign-up captcha (required): Cloudflare Turnstile. The secret is typed hidden
 # and stored only in secrets.env (git-ignored). Zrzur refuses to start without it.
 if [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET:-}" = "" ] || [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY:-}" = "" ]; then
-    if [ -t 0 ]; then
+    if [ "$MODE" = "local" ] || [ "$MODE" = "network" ]; then
+        # Without a public address there is nothing for the captcha to protect.
+        # The backend accepts this for localhost and .test names only; it
+        # ignores the line for every other address.
+        if [ "${ZRZUR_ALLOW_EXAMPLE_SECRETS:-}" = "" ]; then
+            printf "ZRZUR_ALLOW_EXAMPLE_SECRETS='local'\n" >> secrets.env
+            loadSecrets
+        fi
+    elif [ -t 0 ]; then
         echo "Cloudflare Turnstile keys are required (create a widget in the Cloudflare dashboard)."
         if [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY:-}" = "" ]; then
             read -rp "Turnstile site key (public): " turnstile_sitekey
-            printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='%s'
-" "$turnstile_sitekey" >> secrets.env
+            printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='%s'\n" "$turnstile_sitekey" >> secrets.env
         fi
         if [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET:-}" = "" ]; then
             read -rsp "Turnstile secret key (hidden): " turnstile_secret; echo
-            printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='%s'
-" "$turnstile_secret" >> secrets.env
+            printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='%s'\n" "$turnstile_secret" >> secrets.env
             unset turnstile_secret
         fi
         loadSecrets
@@ -205,26 +226,85 @@ if [ "${REVOLT__CRYPTO__INDEX_KEY:-}" = "" ] || [ "${REVOLT__CRYPTO__PEPPER:-}" 
     loadSecrets
 fi
 
+if [[ $IS_REPAIRING -eq 1 ]]; then
+    echo "Every secret is in place."
+    exit 0
+fi
+
 echo "Configuring Zrzur with hostname $DOMAIN"
 
 STOAT_HOSTNAME="https://$DOMAIN"
+WEB_BASE="https://$DOMAIN"
+WS_BASE="wss://$DOMAIN"
+HTTP_PORT=${ZRZUR_HTTP_PORT:-8880}
 
-if [ -n "${ZRZUR_BEHIND_PROXY:-}" ]; then REPLY=$ZRZUR_BEHIND_PROXY; else read -rp "Would you like to place Zrzur behind another reverse proxy? [y/N]: "; fi
-if [ "$REPLY" = "y" ] || [ "$REPLY" = "Y" ]; then
-    echo "Yes received. Configuring for reverse proxy."
-    STOAT_HOSTNAME=':80'
-    echo "Writing compose.override.yml..."
-    echo "services:" > compose.override.yml
-    echo "  caddy:" >> compose.override.yml
-    echo "    ports: !override" >> compose.override.yml
-    echo "     - \"127.0.0.1:8880:80\"" >> compose.override.yml
-    echo "caddy is configured to host on 127.0.0.1:8880. If your proxy is on another machine or you need a different port, modify the compose.override.yml."
-    TRUSTED_PROXIES="private_ranges"
-    echo "STOAT_DOMAIN=" > .env
-else
-    echo "No received. Configuring with built in caddy as primary reverse proxy."
-    echo "STOAT_DOMAIN=$DOMAIN" > .env
+# What Docker publishes, written by ./zrzur into its own file, so that
+# compose.override.yml stays yours
+generated_ports() {
+    echo "# Written by ./zrzur. Your own changes go into compose.override.yml."
+    echo "services:"
+    echo "  caddy:"
+    echo "    ports: !override"
+    echo "      - \"127.0.0.1:$HTTP_PORT:80\""
+    if [ "$MODE" = "local" ]; then
+        echo "  livekit:"
+        echo "    ports: !override"
+        echo "      - \"127.0.0.1:$VOICE_TCP:$VOICE_TCP\""
+        echo "      - \"127.0.0.1:$VOICE_UDP:$VOICE_UDP/udp\""
+    fi
+}
+
+# Voice: one TCP and one UDP port. An installation from before that uses the
+# range 50000-50100 keeps it: its firewall is open for that range.
+VOICE_TCP=${ZRZUR_VOICE_TCP_PORT:-7881}
+VOICE_UDP=${ZRZUR_VOICE_UDP_PORTS:-7882}
+if [[ $IS_OVERWRITING -eq 1 ]] && [ -z "${ZRZUR_VOICE_UDP_PORTS:-}" ] && grep -q "port_range_start" livekit.yml.old 2>/dev/null; then
+    VOICE_UDP="$(sed -n 's/^ *port_range_start: *//p' livekit.yml.old)-$(sed -n 's/^ *port_range_end: *//p' livekit.yml.old)"
 fi
+
+case "$MODE" in
+    "")
+        if [ -n "${ZRZUR_BEHIND_PROXY:-}" ]; then REPLY=$ZRZUR_BEHIND_PROXY; else read -rp "Would you like to place Zrzur behind another reverse proxy? [y/N]: "; fi
+        if [ "$REPLY" = "y" ] || [ "$REPLY" = "Y" ]; then
+            echo "Yes received. Configuring for reverse proxy."
+            STOAT_HOSTNAME=':80'
+            echo "Writing compose.override.yml..."
+            printf 'services:\n  caddy:\n    ports: !override\n     - "127.0.0.1:8880:80"\n' > compose.override.yml
+            echo "caddy is configured to host on 127.0.0.1:8880. If your proxy is on another machine or you need a different port, modify the compose.override.yml."
+            TRUSTED_PROXIES="private_ranges"
+            set_env STOAT_DOMAIN ""
+        else
+            echo "No received. Configuring with built in caddy as primary reverse proxy."
+            set_env STOAT_DOMAIN "$DOMAIN"
+        fi
+        ;;
+    proxy)
+        STOAT_HOSTNAME=':80'
+        TRUSTED_PROXIES="private_ranges"
+        set_env STOAT_DOMAIN ""
+        generated_ports > compose.generated.yml
+        ;;
+    local)
+        STOAT_HOSTNAME=':80'
+        WEB_BASE="http://localhost:$HTTP_PORT"
+        WS_BASE="ws://localhost:$HTTP_PORT"
+        set_env STOAT_DOMAIN ""
+        generated_ports > compose.generated.yml
+        ;;
+    domain|network)
+        set_env STOAT_DOMAIN "$DOMAIN"
+        echo "services: {}" > compose.generated.yml
+        ;;
+    *)
+        echo "ZRZUR_MODE is domain, proxy, local or network, not '$MODE'."
+        exit 1
+        ;;
+esac
+if [ -n "$MODE" ] && [ -n "${ZRZUR_SUBNET:-}" ]; then
+    printf 'networks:\n  default:\n    ipam:\n      config:\n        - subnet: %s\n' "$ZRZUR_SUBNET" >> compose.generated.yml
+fi
+set_env ZRZUR_VOICE_TCP_PORT "$VOICE_TCP"
+set_env ZRZUR_VOICE_UDP_PORTS "$VOICE_UDP"
 
 if [ -n "${ZRZUR_VIDEO:-}" ]; then REPLY=$ZRZUR_VIDEO; else read -rp "Would you like to enable camera and screen sharing? [Y/n]: "; fi
 if [ "$REPLY" = "n" ] || [ "$REPLY" = "N" ]; then
@@ -297,12 +377,16 @@ if [ -n "${TRUSTED_PROXIES:-}" ]; then
     # behind another proxy: the client address comes from its X-Forwarded-For
     echo "TRUSTED_PROXIES=$TRUSTED_PROXIES" >> .env.web
 fi
-echo "VITE_HOST=$DOMAIN" >> .env.web
-echo "VITE_API_URL=https://$DOMAIN/api" >> .env.web
-echo "VITE_DEV_GIFBOX_URL=https://$DOMAIN/gifbox" >> .env.web
+if [ "$MODE" = "network" ]; then
+    # no public certificate exists for a .test name: Caddy makes its own
+    echo "CADDY_TLS=tls internal" >> .env.web
+fi
+echo "VITE_HOST=${WEB_BASE#*://}" >> .env.web
+echo "VITE_API_URL=$WEB_BASE/api" >> .env.web
+echo "VITE_DEV_GIFBOX_URL=$WEB_BASE/gifbox" >> .env.web
 
 # client config
-echo -n "{\"api\":\"https://$DOMAIN/api\"}" > stoat.json
+echo -n "{\"api\":\"$WEB_BASE/api\"}" > stoat.json
 
 # hostnames
 echo "# All secrets are stored in secrets.env" > Revolt.toml
@@ -310,34 +394,50 @@ echo "# Any configuration added to this file will be overwritten by generate_con
 echo "# the script will back up your old configuration so you can copy over your old configuration" >> Revolt.toml
 echo "# values if needed." >> Revolt.toml
 echo "[hosts]" >> Revolt.toml
-echo "app = \"https://$DOMAIN\"" >> Revolt.toml
-echo "api = \"https://$DOMAIN/api\"" >> Revolt.toml
-echo "events = \"wss://$DOMAIN/ws\"" >> Revolt.toml
-echo "autumn = \"https://$DOMAIN/autumn\"" >> Revolt.toml
+echo "app = \"$WEB_BASE\"" >> Revolt.toml
+echo "api = \"$WEB_BASE/api\"" >> Revolt.toml
+echo "events = \"$WS_BASE/ws\"" >> Revolt.toml
+echo "autumn = \"$WEB_BASE/autumn\"" >> Revolt.toml
 # The API calls January inside the stack; browsers use the public path.
 echo "january = \"http://january:14705\"" >> Revolt.toml
-echo "january_public = \"https://$DOMAIN/january\"" >> Revolt.toml
-echo "gifbox = \"https://$DOMAIN/gifbox\"" >> Revolt.toml
+echo "january_public = \"$WEB_BASE/january\"" >> Revolt.toml
+echo "gifbox = \"$WEB_BASE/gifbox\"" >> Revolt.toml
 
 # livekit hostname
 echo "" >> Revolt.toml
 echo "[hosts.livekit]" >> Revolt.toml
-echo "worldwide = \"wss://$DOMAIN/livekit\"" >> Revolt.toml
+echo "worldwide = \"$WS_BASE/livekit\"" >> Revolt.toml
 
 # livekit yml (created private first: it receives the LiveKit and Valkey secrets)
 private_file livekit.yml
 echo "rtc:" > livekit.yml
-echo "  use_external_ip: true" >> livekit.yml
-echo "  port_range_start: 50000" >> livekit.yml
-echo "  port_range_end: 50100" >> livekit.yml
-echo "  tcp_port: 7881" >> livekit.yml
+if [ -n "${ZRZUR_VOICE_IP:-}" ]; then
+    # this computer or your own network: no public address to look up
+    echo "  use_external_ip: false" >> livekit.yml
+    echo "  node_ip: $ZRZUR_VOICE_IP" >> livekit.yml
+else
+    echo "  use_external_ip: true" >> livekit.yml
+fi
+case "$VOICE_UDP" in
+    *-*)
+        echo "  port_range_start: ${VOICE_UDP%-*}" >> livekit.yml
+        echo "  port_range_end: ${VOICE_UDP#*-}" >> livekit.yml
+        ;;
+    *) echo "  udp_port: $VOICE_UDP" >> livekit.yml ;;
+esac
+echo "  tcp_port: $VOICE_TCP" >> livekit.yml
 echo "" >> livekit.yml
 echo "redis:" >> livekit.yml
 echo "  address: redis:6379" >> livekit.yml
 echo "  password: $VALKEY_PASSWORD" >> livekit.yml
 echo "" >> livekit.yml
 echo "turn:" >> livekit.yml
-echo "  enabled: false" >> livekit.yml
+if [ "${ZRZUR_RELAY:-off}" = "on" ]; then
+    echo "  enabled: true" >> livekit.yml
+    echo "  udp_port: 3478" >> livekit.yml
+else
+    echo "  enabled: false" >> livekit.yml
+fi
 echo "" >> livekit.yml
 echo "keys:" >> livekit.yml
 echo "  $REVOLT__API__LIVEKIT__NODES__WORLDWIDE__KEY: $REVOLT__API__LIVEKIT__NODES__WORLDWIDE__SECRET" >> livekit.yml
@@ -363,6 +463,18 @@ echo "" >> Revolt.toml
 echo "[crypto]" >> Revolt.toml
 echo "keys = [{ id = \"k1\", key = \"$ZRZUR_CRYPTO_SEAL_KEY\" }]" >> Revolt.toml
 
+# The admin page (/admin on your address) works from your own address only
+echo "" >> Revolt.toml
+echo "[api.security]" >> Revolt.toml
+echo "staff_origins = [\"$WEB_BASE\"]" >> Revolt.toml
+if [ "$MODE" = "local" ] || [ "$MODE" = "network" ]; then
+    # Everybody at home comes from one address (always so in Docker Desktop):
+    # the usual three new accounts a day per address would stop the fourth friend
+    echo "" >> Revolt.toml
+    echo "[api.security.captcha]" >> Revolt.toml
+    echo "signups_per_source_per_day = 100" >> Revolt.toml
+fi
+
 # Video config
 # We'll enable 1080p video by default, that should be high enough for most users.
 if [[ -n "$VIDEO_ENABLED" ]]; then
@@ -376,7 +488,7 @@ if [[ -n "$VIDEO_ENABLED" ]]; then
     echo "video_aspect_ratio = [0.3, 10]" >> Revolt.toml
 fi
 
-echo "If you would like to enable the gif picker, please see the Guides section of the Readme"
+echo "The GIF picker needs a Tenor key: see Optional settings in docs/self-hosting.md"
 
 if [[ $IS_OVERWRITING -eq 1 ]]; then
     echo "Overwrote existing config. If any custom configuration was present in old Revolt.toml, you may now copy it over from Revolt.toml.old."
