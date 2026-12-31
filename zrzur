@@ -337,7 +337,6 @@ probe() { # path
 api_version() { probe /api/ | sed -n 's/^{"zrzur":"\([^"]*\)".*/\1/p'; }
 
 wait_until_up() {
-    local i
     printf 'Waiting until it answers '
     for _ in $(seq 100); do
         if [ -n "$(api_version)" ] && probe / >/dev/null; then say " it does."; return 0; fi
@@ -359,8 +358,7 @@ mongo() { # script; the password stays inside the container
         'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin revolt --file /dev/stdin' 2>/dev/null | tr -d '\r'
 }
 wait_for_database() {
-    local i
-    for i in $(seq 90); do
+    for _ in $(seq 90); do
         [ "$(mongo 'print(db.adminCommand({ping:1}).ok)')" = 1 ] && return 0
         sleep 2
     done
