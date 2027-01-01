@@ -1,0 +1,60 @@
+# The checks behind status.zrzur.com (Gatus). They run on the voice server, apart from the main
+# one, and go the way visitors go, so they see what people see. The page in site/ shows them.
+storage:
+  type: sqlite
+  path: /data/status.db
+
+web:
+  port: 8080
+
+x-check: &check
+  group: zrzur
+  interval: 60s
+  client:
+    timeout: 10s
+  ui:
+    hide-hostname: true
+    hide-url: true
+    hide-port: true
+    hide-conditions: true
+    hide-errors: true
+
+endpoints:
+  - name: app
+    url: https://app.zrzur.com/
+    conditions: ["[STATUS] == 200"]
+    <<: *check
+  - name: api
+    url: https://api.zrzur.com/
+    conditions: ["[STATUS] == 200", "has([BODY].zrzur) == true"]
+    <<: *check
+  - name: messages
+    url: wss://events.zrzur.com/?version=1&format=json
+    # a session that never was: refused from memory at once, no sign-in, nothing read or written
+    body: '{"type":"Resume","token":"status","session_id":"status","seq":0}'
+    conditions: ["[CONNECTED] == true", "len([BODY].type) > 0"]
+    <<: *check
+  - name: voice
+    url: https://fra.voice.zrzur.com/
+    conditions: ["[STATUS] == 200"]
+    <<: *check
+  - name: files
+    url: https://cdn.zrzur.com/
+    conditions: ["[STATUS] == 200"]
+    <<: *check
+  - name: website
+    url: https://zrzur.com/
+    conditions: ["[STATUS] == 200"]
+    <<: *check
+  - name: discover
+    url: https://discover.zrzur.com/
+    conditions: ["[STATUS] == 200"]
+    <<: *check
+  - name: designs
+    url: https://designs.zrzur.com/
+    conditions: ["[STATUS] == 200"]
+    <<: *check
+  - name: developers
+    url: https://developers.zrzur.com/
+    conditions: ["[STATUS] == 200"]
+    <<: *check

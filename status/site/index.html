@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0e16">
+<meta name="description" content="Whether Zrzur works right now: chat, voice, files and the websites, checked every minute.">
+<title>Zrzur status</title>
+<link rel="icon" href="/icon-32.png">
+<link rel="preload" href="/fonts/plex-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/status.css">
+<script src="/words.js" defer></script>
+<script src="/status.js" defer></script>
+</head>
+<body data-since="2027-01-01">
+<header class="top">
+  <a class="brand" href="https://zrzur.com"><img src="/logo.svg" alt="" width="40" height="24"><span id="brand"><b>Zrzur</b> Status</span></a>
+  <label class="lang"><span class="sr" data-t="language">Language</span><select id="lang"></select></label>
+</header>
+<main>
+  <section class="now" aria-live="polite">
+    <img class="bird" id="bird" src="/logo.svg" alt="" width="250" height="127" hidden>
+    <h1 id="headline" data-t="loading">One moment</h1>
+    <p id="sub"></p>
+    <p class="chip" id="chip" hidden><i class="dot"></i><span id="chip-text"></span></p>
+  </section>
+  <section class="list" aria-labelledby="services">
+    <div class="list-head"><h2 id="services" data-t="services">Services</h2><span data-t="lastHour">The last hour</span></div>
+    <ul id="rows"></ul>
+  </section>
+  <section class="more">
+    <div><h2 data-t="newsTitle">News about outages</h2><p data-t="newsText">What happened and when it is fixed, written by our team.</p><a class="button" href="https://app.zrzur.com/server/01M7AD5WEYHG4GVN2BP4PBQRN6/channel/01M9QSX5G4J94S4S8TYMBFWJX3" data-t="newsButton">Open #status</a></div>
+    <div><h2 data-t="youTitle">Only broken for you?</h2><p data-t="youText">Reload the app first. If that does not help, tell us what you did and what happened.</p><a class="button" href="https://zrzur.com/support" data-t="youButton">Get help</a></div>
+  </section>
+</main>
+<footer><span id="checked"></span><span data-t="every">Checked every minute, from a server of its own.</span></footer>
+<noscript><p class="nojs">This page needs JavaScript to read the checks.</p></noscript>
+</body>
+</html>

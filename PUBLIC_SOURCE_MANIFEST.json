@@ -285,6 +285,102 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "status/Caddyfile",
+      "sha256": "6534a2d5f25ca57026ccd0e25d3328fac18662c26e6c8b7cc630f81021cb77b0",
+      "bytes": 92,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/README.md",
+      "sha256": "6624e5f985b87abc4defc2515e9cfae16fab17d27132ed90e2309b3a31080ceb",
+      "bytes": 1140,
+      "category": "public-documentation"
+    },
+    {
+      "path": "status/compose.status.yml",
+      "sha256": "0a9107ff960c083d1ec05b4046088047c39fd8ae0bfc534255baab8f2f9c54bd",
+      "bytes": 1050,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/fonts/plex-arabic-400.woff2",
+      "sha256": "6010e7fd0dce5d527583951750728cbe3c895efbd16aa0f809ab8c824878c9d8",
+      "bytes": 42848,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/fonts/plex-arabic-600.woff2",
+      "sha256": "16734a5adb27b0f363e566cbbeacec480da0dc0baa19c8f0053251c2e2bc0eac",
+      "bytes": 45688,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/fonts/plex-arabic-700.woff2",
+      "sha256": "04c730b4292731ccedadd5bd80756124364ae4923895145d9cd7b1f28e443de1",
+      "bytes": 44280,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/fonts/plex-cyrillic-wght.woff2",
+      "sha256": "9409ee21811f0f5272b7e1d828fe8838005b0573481ef906e7e55b63f6610ab0",
+      "bytes": 29512,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/fonts/plex-latin-wght.woff2",
+      "sha256": "e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470",
+      "bytes": 45712,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/icon-32.png",
+      "sha256": "b10c6d16e46a27a40335fae8ab892e20ed142d0043c0646e111842e8d7e918ee",
+      "bytes": 461,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/index.html",
+      "sha256": "c48cc192c3f3b034ee93ea6115c4b0aa6f9d3b8ec0186fe14c3810b9597556db",
+      "bytes": 2269,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/logo.svg",
+      "sha256": "781e03e6882e83ea4d08dbb65b4ed0c18c57e975f88884026d15f41eadf32356",
+      "bytes": 746,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/status.css",
+      "sha256": "a0acb46dc7943251c11ac18cff2e91f0c423fbcdfa151533398f623a9ec61fad",
+      "bytes": 4999,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/status.js",
+      "sha256": "3155ea30a48e0a3f3a97b83ea0c5d0e77b20289fe7e08d13abffeb1ad5a119ad",
+      "bytes": 5790,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/site/words.js",
+      "sha256": "fab3beb6a4037efef5c566b9a6463757a3f635632406a161c1337abcb57d7598",
+      "bytes": 13718,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/status.caddy",
+      "sha256": "077fcf1d979f64bc3987780bf924ae64a11ee19085479656dfa7405356c18eec",
+      "bytes": 895,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "status/status.yml",
+      "sha256": "5a21b6e3006aba6076a5e9487437edc575f2a839cccf4a386b349b1c90d0847b",
+      "bytes": 1635,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "zrzur",
       "sha256": "417651f2b10f41b3225927d537f46a82cd56f1b23aa19bc55d78ce90bdd3908d",
       "bytes": 56852,
