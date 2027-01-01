@@ -346,14 +346,14 @@
     },
     {
       "path": "status/site/status.css",
-      "sha256": "4458e44a68c74610eedfe676ecb09be2d0d217f076c1a73cf377c11e83a2840d",
-      "bytes": 4929,
+      "sha256": "a0acb46dc7943251c11ac18cff2e91f0c423fbcdfa151533398f623a9ec61fad",
+      "bytes": 4999,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "status/site/status.js",
-      "sha256": "d41a06b47b3912d2b5a190f7db3e4236e0a5ab2484157aae270be8767b237918",
-      "bytes": 5731,
+      "sha256": "3155ea30a48e0a3f3a97b83ea0c5d0e77b20289fe7e08d13abffeb1ad5a119ad",
+      "bytes": 5790,
       "category": "product-source-or-build-manifest"
     },
     {
