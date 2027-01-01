@@ -1,0 +1,28 @@
+# status.zrzur.com: the page (site/) and, read only, the two answers of Gatus it needs.
+(status-page) {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+	@write not method GET HEAD
+	respond @write 405
+	@checks path_regexp ^/api/v1/endpoints/(statuses|zrzur_[a-z]+/uptimes/30d)$
+	handle @checks {
+		header Cache-Control "no-store"
+		reverse_proxy status:8080
+	}
+	handle /api/* {
+		respond 404
+	}
+	handle {
+		root * /srv/status
+		header Cache-Control "no-cache"
+		@fonts path /fonts/*
+		header @fonts Cache-Control "public, max-age=2592000"
+		file_server
+	}
+}

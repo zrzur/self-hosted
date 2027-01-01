@@ -1,0 +1,19 @@
+# The status page, beside the voice server. 96 MB at most; its records are in the volume "status".
+services:
+  status:
+    image: twinproduction/gatus:v5.38.0
+    restart: unless-stopped
+    environment:
+      GATUS_CONFIG_PATH: /config/status.yml
+    volumes:
+      - ./status.yml:/config/status.yml:ro
+      - status:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+
+volumes:
+  status:
