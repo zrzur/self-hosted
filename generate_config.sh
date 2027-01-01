@@ -180,8 +180,9 @@ if [ "${REVOLT__JANUARY__EMBED_KEY:-}" = "" ]; then
     loadSecrets
 fi
 
-# Sign-up captcha (required): Cloudflare Turnstile. The secret is typed hidden
-# and stored only in secrets.env (git-ignored). Zrzur refuses to start without it.
+# Sign-up captcha: Cloudflare Turnstile. The secret is typed hidden and stored
+# only in secrets.env (git-ignored). On a public address Zrzur refuses to start
+# without it, except where every new account needs an invitation code.
 if [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET:-}" = "" ] || [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY:-}" = "" ]; then
     if [ "$MODE" = "local" ] || [ "$MODE" = "network" ]; then
         # Without a public address there is nothing for the captcha to protect.
@@ -191,6 +192,8 @@ if [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET:-}" = "" ] || [ "${REVO
             printf "ZRZUR_ALLOW_EXAMPLE_SECRETS='local'\n" >> secrets.env
             loadSecrets
         fi
+    elif [ -n "$MODE" ]; then
+        : # ./zrzur asks for the keys itself, and only where sign-up is open
     elif [ -t 0 ]; then
         echo "Cloudflare Turnstile keys are required (create a widget in the Cloudflare dashboard)."
         if [ "${REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY:-}" = "" ]; then

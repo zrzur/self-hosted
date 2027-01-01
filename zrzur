@@ -271,7 +271,7 @@ explain() { # log file
         say "Give Zrzur one of its own: ZRZUR_SUBNET=10.213.80.0/24 ./zrzur install"
         say "(or remove networks nobody uses: docker network prune)"
     elif grep -qi "no matching manifest" "$1"; then
-        say "An image does not exist for this processor. Zrzur's own images are for x86-64 only so far."
+        say "An image does not exist for this processor. Versions before 27.1.0 are for x86-64 only."
     elif grep -qiE "toomanyrequests|rate limit" "$1"; then
         say "Docker Hub limits downloads per address and this one is over it. Wait an hour, or sign in: docker login"
     elif grep -qiE "manifest unknown|pull access denied|not found" "$1"; then
@@ -429,6 +429,8 @@ lan_address() {
     esac | head -n 1
 }
 
+# A version pinned in .env that wants the captcha keys in any case (up to 27.0.2)
+wants_captcha() { case "$(env_get ZRZUR_BACKEND_TAG)" in 26.*|v26.*|27.0.[012]|v27.0.[012]) return 0 ;; esac; return 1; }
 ask_captcha() {
     local site secret
     site=$(sed -n "s/^REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='\(..*\)'/\1/p" secrets.env 2>/dev/null)
@@ -437,7 +439,7 @@ ask_captcha() {
     site=${ZRZUR_TURNSTILE_SITEKEY:-}; secret=${ZRZUR_TURNSTILE_SECRET:-}
     if { [ -z "$site" ] || [ -z "$secret" ]; } && interactive; then
         say ""
-        say "A server on the internet needs a captcha at sign-up, or bots fill it with accounts."
+        say "Open sign-up on the internet needs a captcha, or bots fill the server with accounts."
         say "It is free and takes two minutes (your domain does not have to be at Cloudflare):"
         say "  1. Open https://dash.cloudflare.com/?to=/:account/turnstile and choose \"Add widget\"."
         say "  2. Any name; hostname: $1; mode: Managed."
@@ -445,9 +447,9 @@ ask_captcha() {
         read -rp "Site key: " site
         read -rsp "Secret key (not shown while you paste): " secret; say ""
     fi
-    { [ -n "$site" ] && [ -n "$secret" ]; } || die "the two captcha keys are missing; the server does not start without them on a public address." \
+    { [ -n "$site" ] && [ -n "$secret" ]; } || die "the two captcha keys are missing; with open sign-up the server does not start without them on a public address." \
         "Run this in a terminal, or set ZRZUR_TURNSTILE_SITEKEY and ZRZUR_TURNSTILE_SECRET." \
-        "How to get them: docs/self-hosting.md, or try --local first, which needs none."
+        "How to get them: docs/self-hosting.md. With closed sign-up (./zrzur signup closed) none are needed."
     case "$site$secret" in *[!A-Za-z0-9._-]*) die "these do not look like Turnstile keys (letters, digits, - and _ only)." ;; esac
     case "$secret" in 1x0000*|2x0000*|3x0000*) die "this is Cloudflare's public test key, which lets everybody through." "Use the secret key of your own widget." ;; esac
     printf "REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SITEKEY='%s'\nREVOLT__API__SECURITY__CAPTCHA__TURNSTILE_SECRET='%s'\n" "$site" "$secret" \
@@ -599,7 +601,8 @@ configure() { # mode name behind-proxy port
             confirm "Go on anyway? The certificate comes by itself once DNS is right." y || die "fix the DNS record first, then run this again."
             PROBLEMS=0
         fi
-        ask_captcha "$name"
+        # closed sign-up is what a new server starts with; its codes keep bots out
+        if wants_captcha || { [ "$choice" = false ] && [ "$before" != local ]; }; then ask_captcha "$name"; fi
     fi
 
     step "Keys and configuration"
@@ -820,7 +823,9 @@ warn_open_signup() { # every way that ends with a server others can reach
 }
 cmd_signup() {
     need_install; need_docker
-    case "${1:-}" in open|closed) set_signup "$1" ;; *) die "say open or closed." ;; esac
+    case "${1:-}" in open|closed) ;; *) die "say open or closed." ;; esac
+    if [ "$1" = open ]; then case "$(mode)" in domain|proxy) ask_captcha "$(domain_name)" ;; esac; fi
+    set_signup "$1"
     bring_up && wait_until_up || return 1
     if [ "$1" = closed ]; then say "Sign-up is closed. A code for one new account: ./zrzur invite"; elif [ "$(mode)" = local ]; then say "Sign-up is open."; else warn_open_signup; fi
 }

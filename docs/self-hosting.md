@@ -35,7 +35,7 @@ cd ~/zrzur
 - Linux with [Docker Engine](https://docs.docker.com/engine/install/) and the Compose plugin 2.24.4 or newer, or Windows and macOS with [Docker Desktop](https://docs.docker.com/desktop/). On Windows, run the commands in Git Bash or in WSL.
 - Git, curl and OpenSSL. Most systems have them.
 - An x86-64 processor (Intel or AMD) with AVX, 1 GB of memory at least and 2 GB to be comfortable, and 10 GB of disk plus the files people upload. More in [requirements.md](./requirements.md).
-- For friends on the internet: a domain name, and a free Cloudflare account for the sign-up captcha.
+- For friends on the internet: a domain name. A free Cloudflare account for the sign-up captcha only if everybody may create an account.
 
 `./zrzur install` checks all of this first and says what is missing.
 
@@ -59,25 +59,25 @@ Answer **1**, or run `./zrzur install --local`. No domain, no captcha, no certif
 
 The databases have no ports outside Docker. Docker opens its ports past `ufw`, so `ufw` neither blocks nor needs them; the firewall that matters is the one of your provider or router.
 
-**3. The captcha.** On a public address Zrzur does not start without one. It is free, and your domain does not have to be at Cloudflare:
+**3. The captcha, only for open sign-up.** A new server starts closed: people need a code from you (`./zrzur invite`), so no captcha is needed and you can go on with step 4. With `./zrzur signup open` everybody can create an account, and then Zrzur does not start on a public address without a captcha. It is free, and your domain does not have to be at Cloudflare:
 
 1. In the Cloudflare dashboard, open **Turnstile** and choose **Add widget**.
 2. Any name; your domain as the hostname; mode **Managed**.
 3. Keep the two keys it shows for the next step.
 
-**4. Install.** Answer **3**, or run `./zrzur install --domain chat.example.com`. It checks that the domain points to this machine, asks for the two captcha keys, makes every other key itself and starts. Caddy gets the certificate from Let's Encrypt and renews it.
+**4. Install.** Answer **3**, or run `./zrzur install --domain chat.example.com`. It checks that the domain points to this machine, makes every key itself and starts. Caddy gets the certificate from Let's Encrypt and renews it.
 
 To check the domain it asks Cloudflare's `1.1.1.1` two things: which public address this machine has, and which address the domain has.
 
 Without questions, for scripts:
 
 ```bash
-ZRZUR_TURNSTILE_SITEKEY=... ZRZUR_TURNSTILE_SECRET=... ./zrzur install --domain chat.example.com --yes
+./zrzur install --domain chat.example.com --yes
 ```
 
 ## On your own network
 
-For a LAN or a VPN, without the internet. Answer **2**, or run `./zrzur install --network zrzur.test`. The name must end in `.test`: that is the only kind of name, besides `localhost`, for which the server runs without a captcha.
+For a LAN or a VPN, without the internet. Answer **2**, or run `./zrzur install --network zrzur.test`. The name must end in `.test`: that is the only kind of name, besides `localhost`, for which the server runs with open sign-up and no captcha.
 
 Two things are less comfortable than with a domain:
 
@@ -94,7 +94,7 @@ The owner has the admin page at `/admin`. That account needs two-factor sign-in,
 
 You need no owner to chat. Whoever makes a server inside Zrzur runs it.
 
-The [desktop app](https://github.com/zrzur/native) connects to your server when it is started with your address: `zrzur --api https://chat.example.com/api`, or with the variable `ZRZUR_API`. There is no field for it on the sign-in page yet. Phones use the browser.
+The [desktop app](https://github.com/zrzur/native) (27.1.0 and newer) asks for your server on its sign-in page: press **Change** and type the address, for example `chat.example.com`. It can also be started with the address: `zrzur --api https://chat.example.com/api`, or with the variable `ZRZUR_API`. Phones use the browser.
 
 ## Email
 
@@ -234,7 +234,7 @@ Start with `./zrzur doctor`: it looks at the machine, the configuration, every s
 | Message or symptom | Cause and fix |
 | --- | --- |
 | `refusing to start: … still hold(s) an example value` | A setting still has the example value from the source code. Run `./zrzur install` (it fills in every generated value), or set your own value as the message says. |
-| `refusing to start: api.security.captcha.turnstile_secret … must be set` | The Turnstile keys are missing in `secrets.env`. See [the captcha](#on-the-internet-with-a-domain). |
+| `refusing to start: api.security.captcha.turnstile_secret … must be set` | Sign-up is open and the Turnstile keys are missing in `secrets.env`. Close it (`./zrzur signup closed`), or see [the captcha](#on-the-internet-with-a-domain). |
 | `database.mongodb` or `database.redis` named in a refusal | The connection URL has no password. Use the `REVOLT__DATABASE__…` lines `generate_config.sh` writes. |
 | MongoDB authentication fails after an earlier install | MongoDB creates its user only on an empty `data/db`. If `data/db` was created without a password, back it up and either start from an empty folder or create the user from `secrets.env` yourself. |
 | The site has no certificate | DNS does not point at the server yet, or port 80/443 is closed. `./zrzur doctor` says which. |

@@ -23,7 +23,8 @@ in_server() ( # run commands with the functions of ./zrzur, the outside world re
     check_dns() { return 0; }
     lan_address() { echo 192.0.2.10; }
     ASSUME_YES=1
-    export ZRZUR_TURNSTILE_SITEKEY=own-site ZRZUR_TURNSTILE_SECRET=own-secret
+    [ -n "${NO_KEYS:-}" ] || export ZRZUR_TURNSTILE_SITEKEY=own-site ZRZUR_TURNSTILE_SECRET=own-secret
+    interactive() { return 1; }
     "$@"
 )
 choice() { in_server signup_choice; }
@@ -40,6 +41,20 @@ fi
 in_server set_signup open; in_server configure domain talk.example.com 0 "" >/dev/null
 check "opened by the operator, then a new address: stays open" false "$(choice)"
 check "  with a warning" 1 "$(warning)"
+
+# no captcha as long as people need a code
+keys() { grep -c "^REVOLT__API__SECURITY__CAPTCHA__TURNSTILE_" "$work/server/secrets.env"; }
+fresh; NO_KEYS=1 in_server configure domain chat.example.com 0 "" >/dev/null
+check "no captcha keys: installed, closed" true "$(choice)"
+check "  without keys" 0 "$(keys)"
+NO_KEYS=1 in_server cmd_signup open >/dev/null 2>&1
+check "  opening needs the keys" 1 "$?"
+check "  and it stays closed without them" true "$(choice)"
+in_server ask_captcha chat.example.com >/dev/null; in_server set_signup open
+check "  with them it opens" "false 2" "$(choice) $(keys)"
+fresh; echo ZRZUR_BACKEND_TAG=27.0.2 > "$work/server/.env"
+NO_KEYS=1 in_server configure domain chat.example.com 0 "" >/dev/null 2>&1
+check "an older server, pinned: the keys are asked for" 1 "$?"
 
 for to in domain network; do
     name=chat.example.com; [ $to = network ] && name=home.test
