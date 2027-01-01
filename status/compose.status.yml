@@ -1,19 +1,31 @@
-# The status page, beside the voice server. 96 MB at most; its records are in the volume "status".
+# The status page: a project of its own, beside whatever else runs on the machine.
+#   docker compose -f compose.status.yml up -d
+# The proxy of the machine sends status.zrzur.com to 127.0.0.1:8086.
+name: zrzur-status
 services:
   status:
     image: twinproduction/gatus:v5.38.0
     restart: unless-stopped
-    environment:
-      GATUS_CONFIG_PATH: /config/status.yml
+    environment: { GATUS_CONFIG_PATH: /config/status.yml }
     volumes:
       - ./status.yml:/config/status.yml:ro
       - status:/data
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
     mem_limit: 96m
-    logging:
-      driver: json-file
-      options: {max-size: 5m, max-file: "2"}
-
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+  page:
+    image: caddy:2.11.7-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:8086:8086"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./status.caddy:/etc/caddy/status.caddy:ro
+      - ./site:/srv/status:ro
+    mem_limit: 64m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
 volumes:
   status:

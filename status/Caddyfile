@@ -1,0 +1,8 @@
+{
+	admin off
+	auto_https off
+}
+import /etc/caddy/status.caddy
+:8086 {
+	import status-page
+}
