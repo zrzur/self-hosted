@@ -34,7 +34,7 @@
     },
     {
       "path": ".github/workflows/source-check.yml",
-      "sha256": "24064cd04c888acd20e4dcb113e7eec3889b6db427b6f0f335e226cbd8780f07",
+      "sha256": "c58e462e926722d8571fa565a07865d3028ec9f5a47bfe45f88aebcfab04ea44",
       "bytes": 968,
       "category": "reviewed-build-and-ci"
     },
@@ -46,8 +46,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "c5bcee8c112c9b2d7e08a290a2316a3f71cc5d3e083766fd1b864af594d12f55",
-      "bytes": 9958,
+      "sha256": "82dba3e84d42f9e2d764d413dbb0c3ff6204897acc704a3bb7f6c1bc7471bfef",
+      "bytes": 10285,
       "category": "public-documentation"
     },
     {
@@ -70,13 +70,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "b2c024878c8f4a404fcd0e1800e96b38d106376f3682ce01680e78996abcc766",
-      "bytes": 10236,
+      "sha256": "4d040b57c10e022f7a2ee7f4a0e679b3f6360163d8acffa1e472ba95f503dbc4",
+      "bytes": 10235,
       "category": "public-documentation"
     },
     {
       "path": "RELEASE.json",
-      "sha256": "fe5041cc35c6a5f133f953607e899a1855d26a0a84a87eef2ec0512c9e16d932",
+      "sha256": "dc3694cf54cd0960bb7bbf1014822503581e6fd2de5c20b4aab601159f1d33bc",
       "bytes": 292,
       "category": "product-source-or-build-manifest"
     },
@@ -130,20 +130,20 @@
     },
     {
       "path": "docs/ZRZUR_RELEASE.md",
-      "sha256": "1dad03971f042ca26d92552c8bee60e50d2f48f595c7115da4aa7e9afb5a072a",
-      "bytes": 3638,
+      "sha256": "b6c7192d34ab27fa062971f34997c02da5a289a60dd20dd3475d49e90fb6a831",
+      "bytes": 3936,
       "category": "public-documentation"
     },
     {
       "path": "docs/requirements.md",
-      "sha256": "d643a70ca7c767cee60101aaa65beda0a62b2aa7815ab5f60b3e4e32d4ea8eab",
-      "bytes": 3986,
+      "sha256": "5544f2682d96f057ed599d499787b5989bd7de1c055331b890368f27c8b98ab7",
+      "bytes": 3947,
       "category": "public-documentation"
     },
     {
       "path": "docs/self-hosting.md",
-      "sha256": "5dd2d58e83730c6c42e2ed32bf42524f4ba233e2e54b11483aafa56386ea3efd",
-      "bytes": 15131,
+      "sha256": "a62a07a2b78d6681a8379a3f797d013fe92010bdaa95011090dbe56c21d266b9",
+      "bytes": 15192,
       "category": "public-documentation"
     },
     {
@@ -286,8 +286,8 @@
     },
     {
       "path": "zrzur",
-      "sha256": "529ab38c7a8311fc674c29c2f8d2798173e3a8d53d90ca47d5363e890e31d1fa",
-      "bytes": 56855,
+      "sha256": "417651f2b10f41b3225927d537f46a82cd56f1b23aa19bc55d78ce90bdd3908d",
+      "bytes": 56852,
       "category": "product-source-or-build-manifest"
     }
   ],
