@@ -58,6 +58,7 @@
     $("chip").hidden = false;
     $("bird").hidden = all !== "ok";
 
+    document.querySelector(".list").hidden = !list.length;
     const percent = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 2, numberingSystem: "latn" });
     $("rows").replaceChildren(...list.map((s, i) => {
       const results = (s.results || []).slice(-HOUR), state = states[i], names = w.s[s.name] || [s.name, ""];
