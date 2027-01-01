@@ -6,14 +6,19 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+## [27.1.0] - 2027-01-01
+
+For the 27.1.0 images of the server and the web app. Update with `./zrzur update`: it makes a backup first.
+
 ### Added
 
 - One command sets up a server: `curl -fsSL https://raw.githubusercontent.com/zrzur/self-hosted/main/install.sh | bash`. It asks whether the server is for this computer, your own network or the internet, makes every key, starts everything, waits until it answers and says what to do when something is in the way (a used port, a domain that points elsewhere, no Docker, too little memory, a processor without AVX or an ARM one).
 - `./zrzur`: status, doctor, logs, update with a backup before it, rollback, backup, restore, owner, sign-up, invite codes, relay, size, start, stop and uninstall in one place. Most of it works on existing installations too.
 - A server for this computer only needs no captcha, no domain and no certificate.
-- A server on the internet needs no captcha as long as sign-up is closed, which is how it starts: people come in with a code from `./zrzur invite`. `./zrzur signup open` asks for the captcha keys. Needs a backend newer than 27.0.2.
+- A server on the internet needs no captcha as long as sign-up is closed, which is how it starts: people come in with a code from `./zrzur invite`. `./zrzur signup open` asks for the captcha keys. Needs the 27.1.0 server or newer.
 - A small size for a group of friends (`compose.small.yml`), used by new installations. Measured numbers are in `docs/requirements.md`.
 - A relay (TURN) for friends whose network blocks the voice port: `./zrzur relay on`.
+- ARM servers (64-bit): the 27.1.0 images exist for them and the installer picks them. Not tried on a real machine yet.
 - On Windows and macOS the data is kept in Docker volumes; MongoDB hung on a folder shared from Windows.
 - CI installs a server with the one command, uses it, deletes it and restores it from its backup.
 
@@ -148,7 +153,8 @@ First Zrzur release, derived from [stoatchat/self-hosted](https://github.com/sto
 - Production stack for the official servers: open sign-up with optional hCaptcha keys, a generated media proxy key, `events.zrzur.com` for the gateway, and the admin console on localhost only.
 - Website caching: pages always checked, stable files for an hour, hashed files for a year.
 
-[Unreleased]: https://github.com/zrzur/self-hosted/compare/v27.0.0...HEAD
+[Unreleased]: https://github.com/zrzur/self-hosted/compare/v27.1.0...HEAD
+[27.1.0]: https://github.com/zrzur/self-hosted/compare/v27.0.0...v27.1.0
 [27.0.0]: https://github.com/zrzur/self-hosted/releases/tag/v27.0.0
 [26.5.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.5.0
 [26.4.0]: https://github.com/zrzur/self-hosted/releases/tag/v26.4.0

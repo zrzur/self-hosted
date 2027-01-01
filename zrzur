@@ -271,7 +271,7 @@ explain() { # log file
         say "Give Zrzur one of its own: ZRZUR_SUBNET=10.213.80.0/24 ./zrzur install"
         say "(or remove networks nobody uses: docker network prune)"
     elif grep -qi "no matching manifest" "$1"; then
-        say "An image does not exist for this processor. Zrzur's own images are for x86-64 only so far."
+        say "An image does not exist for this processor. Versions before 27.1.0 are for x86-64 only."
     elif grep -qiE "toomanyrequests|rate limit" "$1"; then
         say "Docker Hub limits downloads per address and this one is over it. Wait an hour, or sign in: docker login"
     elif grep -qiE "manifest unknown|pull access denied|not found" "$1"; then

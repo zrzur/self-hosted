@@ -94,7 +94,7 @@ The owner has the admin page at `/admin`. That account needs two-factor sign-in,
 
 You need no owner to chat. Whoever makes a server inside Zrzur runs it.
 
-The [desktop app](https://github.com/zrzur/native) connects to your server when it is started with your address: `zrzur --api https://chat.example.com/api`, or with the variable `ZRZUR_API`. There is no field for it on the sign-in page yet. Phones use the browser.
+The [desktop app](https://github.com/zrzur/native) (27.1.0 and newer) asks for your server on its sign-in page: press **Change** and type the address, for example `chat.example.com`. It can also be started with the address: `zrzur --api https://chat.example.com/api`, or with the variable `ZRZUR_API`. Phones use the browser.
 
 ## Email
 

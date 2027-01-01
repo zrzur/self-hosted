@@ -64,5 +64,5 @@ What the small size changes is mostly how far memory can grow, not where it star
 | --- | --- |
 | Linux, x86-64 | What it is made for. CI installs it there on every change. |
 | Windows with Docker Desktop, in Git Bash | Tested: install, use, backup, restore, update, rollback. Data is kept in Docker volumes, because MongoDB cannot use a folder shared from Windows. |
-| macOS with Docker Desktop | Prepared, not tested. On Apple silicon Docker emulates x86-64 for Zrzur's images. |
-| ARM: Raspberry Pi, ARM servers | Not yet. MongoDB, Valkey, RabbitMQ, the storage, Caddy and LiveKit exist for ARM, Zrzur's own nine images do not. The installer looks for them, so it will work once they are published. MongoDB then needs ARMv8.2: a Raspberry Pi 5, not a Pi 4. |
+| macOS with Docker Desktop | Prepared, not tested. From 27.1.0 there are ARM images, so Apple silicon needs no emulation. |
+| ARM: Raspberry Pi, ARM servers | From 27.1.0 all images exist for ARM (64-bit) and the installer picks them by itself. Not tried on a real machine yet: tell us how it went. MongoDB needs ARMv8.2: a Raspberry Pi 5, not a Pi 4. |
