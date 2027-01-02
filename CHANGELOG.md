@@ -6,6 +6,10 @@ This repository holds the compose files and settings; the features themselves sh
 
 ## [Unreleased]
 
+## [27.2.0] - 2027-01-02
+
+For the 27.2.0 images of the server and the web app. Update with `./zrzur update`: it makes a backup first. Nothing to change in your settings; the one migration only adds indexes.
+
 ## [27.1.0] - 2027-01-01
 
 For the 27.1.0 images of the server and the web app. Update with `./zrzur update`: it makes a backup first.
