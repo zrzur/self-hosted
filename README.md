@@ -20,7 +20,7 @@
   <a href="https://developers.zrzur.com">Developers</a> ·
   <a href="https://github.com/zrzur/self-hosted/releases">Every release</a> ·
   <a href="https://zrzur.cc/zrzur">Official server</a> ·
-  <a href="https://github.com/zrzur">All projects</a>
+  <a href="https://github.com/zrzur/zrzur">Zrzur on GitHub</a>
 </p>
 
 Group chat for friends and communities, on a machine that belongs to you: servers with text and voice channels, roles, screen sharing, files, polls, events and bots, in the browser and as a desktop app. Accounts, messages and files stay with you.
